@@ -119,7 +119,9 @@ def evaluate_case(
     """Evaluate a case's findings against the scenario ground-truth answer key."""
     case = store.load_case(case_id)
     events = store.load_events(case_id)
-    by_id = {e.id: e for e in events}
+    event_count = len(events)
+    valid_event_ids = {event.id for event in events if "quarantined" not in event.flags}
+    del events
 
     raw_findings = store.load_json(case_id, "findings.json", [])
     all_findings = [Finding.model_validate(f) for f in raw_findings if f.get("origin") != "self_test"]
@@ -135,7 +137,7 @@ def evaluate_case(
                 tactic=s.tactic,
                 technique_id=s.technique_id,
                 technique_name=attack_db.name(s.technique_id) or s.technique_id,
-                evidence_ids=[eid for eid in s.event_ids if eid in by_id and "quarantined" not in by_id[eid].flags],
+                evidence_ids=[eid for eid in s.event_ids if eid in valid_event_ids],
                 entities=s.entities,
                 confidence="medium",
                 status="verified",
@@ -162,7 +164,7 @@ def evaluate_case(
             dataset_source=f"Uploaded evidence: {source_names}",
             telemetry_layers=sorted({source.kind for source in case.sources}) or ["Normalised SIEM events"],
             license="User-supplied evidence",
-            event_count=case.event_count or len(events),
+            event_count=case.event_count or event_count,
             expected_techniques=len(answer_key),
             expected_entities=reference_entities,
             limitations=(
@@ -202,7 +204,7 @@ def evaluate_case(
         )
         if cand is not None:
             matched_finding_ids.add(cand.id)
-            valid_cites = [eid for eid in cand.evidence_ids if eid in by_id and "quarantined" not in by_id[eid].flags]
+            valid_cites = [eid for eid in cand.evidence_ids if eid in valid_event_ids]
             g_prec = len(valid_cites) / max(len(cand.evidence_ids), 1)
             overlap = len(set(valid_cites) & set(expected_evs)) if expected_evs else len(valid_cites)
             per_technique.append(TechniqueEvalRow(
@@ -238,7 +240,7 @@ def evaluate_case(
     extra_findings = [f for f in active_findings if f.id not in matched_finding_ids]
     fp = 0
     for ef in extra_findings:
-        valid_evs = [eid for eid in ef.evidence_ids if eid in by_id and "quarantined" not in by_id[eid].flags]
+        valid_evs = [eid for eid in ef.evidence_ids if eid in valid_event_ids]
         if not valid_evs:
             fp += 1
 
@@ -250,10 +252,10 @@ def evaluate_case(
     total_claims = max(len(active_findings), 1)
     grounded_claims = sum(
         1 for f in active_findings
-        if f.evidence_ids and all(eid in by_id and "quarantined" not in by_id[eid].flags for eid in f.evidence_ids)
+        if f.evidence_ids and all(eid in valid_event_ids for eid in f.evidence_ids)
     )
     all_cited = [eid for f in active_findings for eid in f.evidence_ids]
-    valid_cited = [eid for eid in all_cited if eid in by_id and "quarantined" not in by_id[eid].flags]
+    valid_cited = [eid for eid in all_cited if eid in valid_event_ids]
 
     grounding_precision = round(grounded_claims / total_claims, 3)
     citation_precision = round(len(valid_cited) / max(len(all_cited), 1), 3)
