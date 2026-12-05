@@ -296,6 +296,8 @@ class AuthStatus(BaseModel):
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    if request.headers.get("access-control-request-private-network") == "true":
+        response.headers.setdefault("Access-Control-Allow-Private-Network", "true")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
