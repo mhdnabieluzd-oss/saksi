@@ -42,7 +42,9 @@ export default function Benchmarks() {
   const [targetWorkflow, setTargetWorkflow] = useState<"autonomous_planner" | "fixed_baseline">("autonomous_planner");
 
   const activeRun = runs.find((r) => r.id === selectedRunId) ?? runs[0] ?? null;
-  const comparedRuns = activeRun ? runs.filter((r) => r.case_id === activeRun.case_id) : runs;
+  const comparedRuns = activeRun
+    ? runs.filter((r) => r.case_id === activeRun.case_id && r.scenario_id === activeRun.scenario_id)
+    : runs;
   const autonomousRun = comparedRuns.find((r) => r.workflow === "autonomous_planner") ?? null;
   const baselineRun = comparedRuns.find((r) => r.workflow === "fixed_baseline") ?? null;
   const activeManifest = activeRun?.manifest ?? null;
@@ -213,9 +215,9 @@ export default function Benchmarks() {
           )}
 
           {/* Run Selector Tabs */}
-          {runs.length > 0 && (
+          {comparedRuns.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              {runs.map((run) => (
+              {comparedRuns.map((run) => (
                 <button
                   key={run.id}
                   type="button"
