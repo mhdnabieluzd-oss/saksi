@@ -15,16 +15,16 @@ import secrets
 import time
 from typing import Optional
 
-USERNAME = os.environ.get("SAKSI_DFIR_USERNAME") or "dfir"
+USERNAME = os.environ.get("SAKSI_DFIR_USERNAME") or "Analyst@67"
 _DEFAULT_HASH = (
-    "pbkdf2_sha256$260000$bx0sO0pZaHeGlaSzwtHg8Q==$"
-    "Ma6cLzkJdkgzzqO8559LxPl5dY/8aRl9gAEEhNetJfE="
+    "pbkdf2_sha256$260000$qT5YK5PLNHa8QDXMEpA7Kg==$"
+    "R6oeJeHBGf0qIQAp4SywUnscXbTKYabF4WiAppGLkJc="
 )
 PASSWORD_HASH = os.environ.get("SAKSI_DFIR_PASSWORD_HASH") or _DEFAULT_HASH
 SESSION_SECRET = os.environ.get("SAKSI_SESSION_SECRET") or hashlib.sha256(
     f"saksi-session|{PASSWORD_HASH}".encode("utf-8")
 ).hexdigest()
-TOKEN_TTL_SECONDS = 8 * 60 * 60
+TOKEN_TTL_SECONDS = 2 * 60 * 60
 
 
 def _b64(value: bytes) -> str:

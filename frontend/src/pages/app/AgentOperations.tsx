@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Ban, Bot, Play, ShieldCheck, Wrench } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +13,6 @@ import {
   useRun,
   useStartRun,
   useStopRun,
-  useTestToolRequest,
   useToolRegistry,
 } from "@/lib/queries";
 import { useCaseStream } from "@/lib/ws";
@@ -28,6 +27,7 @@ import { ToolExecutions } from "@/components/agents/ToolExecutions";
 import { WarningsList } from "@/components/agents/WarningsList";
 import { AGENT_INFO, AGENT_ORDER } from "@/components/agents/meta";
 import { messageOf } from "@/components/agents/helpers";
+import { testToolRequest } from "@/lib/api";
 import { useNow } from "@/components/agents/timing";
 import { useTransitionAnnouncement } from "@/components/agents/useTransitionAnnouncement";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +83,8 @@ export default function AgentOperations() {
   const pause = usePauseRun(id);
   const resume = useResumeRun(id);
   const stop = useStopRun(id);
-  const testTool = useTestToolRequest(id);
+  const [gateTest, setGateTest] = useState<{ allowed: boolean; reason: string } | null>(null);
+  const [gateTesting, setGateTesting] = useState(false);
 
   const run = stream.run ?? runQuery.data ?? null;
   const agents = stream.run ? stream.agents : agentRecord(runQuery.data?.agents);
@@ -133,27 +134,31 @@ export default function AgentOperations() {
     });
   }
 
-  function handleTestBlockedTool() {
-    testTool.mutate(
-      {
+  async function handleTestBlockedTool() {
+    setGateTesting(true);
+    try {
+      const res = await testToolRequest(id, {
         tool_name: "exec_shell",
-        arguments: { host: "FS-LOGISTIK-01", cmd: "netsh advfirewall set allprofiles state on" },
+        arguments: {
+          host: "FS-LOGISTIK-01",
+          cmd: "netsh advfirewall set allprofiles state on",
+        },
         analyst: "analyst:self_test",
         test: true,
-      },
-      {
-        onSuccess: (res) => {
-          if (!res.allowed) {
-            toast.warning(`Policy Gate self-test blocked 'exec_shell': ${res.reason}`);
-          } else {
-            toast.info("Tool request validated");
-          }
-          void plansQuery.refetch();
-          void ledgerQuery.refetch();
-        },
-        onError: (error) => toast.error(messageOf(error)),
-      },
-    );
+      });
+      setGateTest({ allowed: res.allowed, reason: res.reason });
+      if (!res.allowed) {
+        toast.warning(`Policy Gate self-test blocked 'exec_shell': ${res.reason}`);
+      } else {
+        toast.info("Tool request validated");
+      }
+      void plansQuery.refetch();
+      void ledgerQuery.refetch();
+    } catch (error) {
+      toast.error(messageOf(error));
+    } finally {
+      setGateTesting(false);
+    }
   }
 
   return (
@@ -256,6 +261,20 @@ export default function AgentOperations() {
                 </TabsContent>
                 <TabsContent value="registry">
                   <div className="space-y-4">
+                    {gateTest && (
+                      <Card
+                        title="Policy Gate Self-Test Result"
+                        description="A synthetic request for a high-risk tool, submitted to verify that the Tool Broker enforces the allow-list."
+                      >
+                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                          <Badge tone={gateTest.allowed ? "green" : "red"} mono>
+                            {gateTest.allowed ? "ALLOWED" : "BLOCKED"}
+                          </Badge>
+                          <span className="font-mono font-semibold text-cyan">exec_shell</span>
+                          <span className="text-text-secondary">{gateTest.reason}</span>
+                        </div>
+                      </Card>
+                    )}
                     <Card
                       title="Typed Tool Registry & Policy Gate"
                       description="The Autonomous Investigator can request capabilities from this allow-listed registry only. Every request is validated for schema, result limits, and loop safety before execution; unapproved tools are denied and recorded as TOOL_BLOCKED in the custody ledger."
@@ -264,11 +283,11 @@ export default function AgentOperations() {
                           variant="outline"
                           size="sm"
                           onClick={handleTestBlockedTool}
-                          disabled={testTool.isPending}
+                          disabled={gateTesting}
                           title="Submit a synthetic unauthorized tool request (exec_shell) tagged as analyst:self_test to verify the Policy Gate blocks it"
                         >
                           <Ban className="size-3.5 text-red" />
-                          {testTool.isPending ? "Running self-test..." : "Test policy gate (self-test)"}
+                          {gateTesting ? "Running self-test..." : "Test policy gate (self-test)"}
                         </Button>
                       }
                     >

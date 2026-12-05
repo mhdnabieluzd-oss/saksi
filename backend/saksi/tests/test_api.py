@@ -352,8 +352,8 @@ def test_missing_graph_and_story_are_404_with_help(client: TestClient) -> None:
 def test_api_requires_bearer_session_and_login():
     anon = TestClient(api.app)
     assert anon.get("/api/cases").status_code == 401
-    assert anon.post("/api/auth/login", json={"username": "dfir", "password": "wrong"}).status_code == 401
-    ok = anon.post("/api/auth/login", json={"username": "dfir", "password": "cyberdfirsoc"})
+    assert anon.post("/api/auth/login", json={"username": "Analyst@67", "password": "wrong"}).status_code == 401
+    ok = anon.post("/api/auth/login", json={"username": "Analyst@67", "password": "gtck)G3&!"})
     assert ok.status_code == 200
     token = ok.json()["token"]
     assert token

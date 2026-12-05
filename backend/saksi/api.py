@@ -255,7 +255,7 @@ PUBLIC_API_PATHS = {"/api/health", "/api/auth/login", "/api/verify/report"}
 _LOGIN_LOCK = threading.Lock()
 _LOGIN_FAILURES: dict[str, list[float]] = {}
 LOGIN_WINDOW_SECONDS = 300
-LOGIN_MAX_FAILURES = 8
+LOGIN_MAX_FAILURES = 5
 
 
 def _client_ip(request: Request) -> str:

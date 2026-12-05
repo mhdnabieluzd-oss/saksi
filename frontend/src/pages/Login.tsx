@@ -65,7 +65,7 @@ export default function Login() {
             </div>
             <h2 className="text-xl font-semibold">Analyst sign-in</h2>
             <p className="mt-2 text-sm text-text-secondary">
-              Use your DFIR console credentials to continue.
+              Enter your credentials to continue.
             </p>
           </div>
 
@@ -77,7 +77,7 @@ export default function Login() {
                 autoFocus
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                placeholder="dfir"
+                placeholder="Username"
                 required
               />
             </label>
@@ -88,7 +88,7 @@ export default function Login() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••••"
+                placeholder="Password"
                 required
               />
             </label>
