@@ -42,8 +42,11 @@ export default function Benchmarks() {
   const [targetWorkflow, setTargetWorkflow] = useState<"autonomous_planner" | "fixed_baseline">("autonomous_planner");
 
   const activeRun = runs.find((r) => r.id === selectedRunId) ?? runs[0] ?? null;
-  const autonomousRun = runs.find((r) => r.workflow === "autonomous_planner") ?? null;
-  const baselineRun = runs.find((r) => r.workflow === "fixed_baseline") ?? null;
+  const comparedRuns = activeRun ? runs.filter((r) => r.case_id === activeRun.case_id) : runs;
+  const autonomousRun = comparedRuns.find((r) => r.workflow === "autonomous_planner") ?? null;
+  const baselineRun = comparedRuns.find((r) => r.workflow === "fixed_baseline") ?? null;
+  const activeManifest = activeRun?.manifest ?? null;
+  const isSyntheticScenario = activeManifest?.scenario_id === "hq-breach";
 
   function handleRunEvaluation() {
     runBench.mutate(
@@ -62,7 +65,7 @@ export default function Benchmarks() {
     <>
       <PageHeader
         title="Benchmarks"
-        subtitle="Compare the Autonomous Planner against the Fixed Baseline on the HQ-Breach scenario answer key."
+        subtitle="Compare the Autonomous Planner against the fixed rule-based baseline on a completed case."
         breadcrumbs={[{ label: "Command Centre", to: "/app" }, { label: "Benchmarks" }]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -111,14 +114,22 @@ export default function Benchmarks() {
             <span className="flex items-center gap-2">
               <Info className="size-4 shrink-0 text-cyan" />
               <span>
-                <strong className="text-text">Evaluation scope:</strong> 1 synthetic scenario (
-                <span className="font-mono">HQ-Breach</span>) · 2,138 events · repo answer key (
-                <span className="font-mono">scenarios/hq-breach/answer_key.json</span>). Timings and tool counts show{" "}
-                <span className="font-mono">Not measured</span> when a run was seeded rather than timed live.
+                <strong className="text-text">Evaluation scope:</strong>{" "}
+                {isSyntheticScenario ? "1 synthetic scenario" : "Uploaded dataset"} (
+                <span className="font-mono">{activeManifest?.name ?? "no evaluation selected"}</span>) ·{" "}
+                {activeManifest?.event_count ?? 0} events · {activeManifest?.expected_techniques ?? 0} reference
+                techniques ·{" "}
+                <span className="font-mono">
+                  {isSyntheticScenario ? "scenarios/hq-breach/answer_key.json" : "deterministic rule signals"}
+                </span>
+                .{" "}
+                {isSyntheticScenario
+                  ? "Timings and tool counts show Not measured when a run was seeded rather than timed live."
+                  : "The uploaded dataset has no external answer key, so this is a reference-coverage comparison, not a real-world precision claim."}
               </span>
             </span>
-            <Badge tone="neutral" mono>
-              Synthetic scenario benchmark
+            <Badge tone={isSyntheticScenario ? "neutral" : "cyan"} mono>
+              {isSyntheticScenario ? "Synthetic scenario benchmark" : "Uploaded dataset benchmark"}
             </Badge>
           </div>
 
@@ -320,8 +331,12 @@ export default function Benchmarks() {
 
               {/* Per-Technique Ground-Truth Evaluation Table */}
               <Card
-                title={`Per-Technique Answer-Key Evaluation (${activeRun.id})`}
-                description="Comparison of SAKSI's verified findings against the 12 MITRE ATT&CK techniques in scenarios/hq-breach/answer_key.json."
+                title={`Per-Technique Reference Evaluation (${activeRun.id})`}
+                description={
+                  isSyntheticScenario
+                    ? "Comparison of SAKSI's verified findings against the 12 MITRE ATT&CK techniques in scenarios/hq-breach/answer_key.json."
+                    : "Comparison of SAKSI's verified findings against the techniques detected by the deterministic rules. The uploaded dataset has no external answer key, so this is reference coverage rather than absolute accuracy."
+                }
               >
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -329,9 +344,9 @@ export default function Benchmarks() {
                       <tr className="border-b border-border text-text-muted">
                         <th className="py-2 pr-4 font-medium">Technique</th>
                         <th className="py-2 pr-4 font-medium">Tactic</th>
-                        <th className="py-2 pr-4 font-medium">Answer-Key Match</th>
+                        <th className="py-2 pr-4 font-medium">Reference Match</th>
                         <th className="py-2 pr-4 font-medium">Predicted Finding</th>
-                        <th className="py-2 pr-4 font-medium">Expected Receipts</th>
+                        <th className="py-2 pr-4 font-medium">Reference Receipts</th>
                         <th className="py-2 pr-4 font-medium">Citation Overlap</th>
                         <th className="py-2 font-medium">Grounding Precision</th>
                       </tr>

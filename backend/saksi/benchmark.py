@@ -51,6 +51,37 @@ def _load_answer_key() -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _reference_from_signals(signals: list[Signal], findings: list[Finding]) -> list[dict]:
+    """Build a deterministic reference set for an uploaded dataset.
+
+    An uploaded log file has no external answer key. The rule signals are the only labelled reference
+    the system has, so the benchmark measures how well each workflow covers those signals. This is
+    explicitly a reference-coverage benchmark, not a claim of real-world precision.
+    """
+    rows: dict[str, dict] = {}
+    for signal in signals:
+        row = rows.setdefault(signal.technique_id, {
+            "technique_id": signal.technique_id,
+            "tactic": signal.tactic,
+            "description": signal.title,
+            "event_ids": [],
+        })
+        row["event_ids"].extend(signal.event_ids)
+    if rows:
+        return list(rows.values())
+    # No rule signals: keep a reference from verified findings so the page is still informative.
+    for finding in findings:
+        if finding.status != "verified":
+            continue
+        rows.setdefault(finding.technique_id, {
+            "technique_id": finding.technique_id,
+            "tactic": finding.tactic,
+            "description": finding.title,
+            "event_ids": list(finding.evidence_ids),
+        })
+    return list(rows.values())
+
+
 def list_benchmark_runs() -> list[BenchmarkRunResult]:
     path = config.data_dir() / BENCHMARKS_FILE
     if path.exists():
@@ -92,10 +123,10 @@ def evaluate_case(
 
     raw_findings = store.load_json(case_id, "findings.json", [])
     all_findings = [Finding.model_validate(f) for f in raw_findings if f.get("origin") != "self_test"]
+    signals = [Signal.model_validate(s) for s in store.load_json(case_id, "signals.json", [])]
 
     if workflow == "fixed_baseline":
         # Fixed rule-only baseline: evaluate deterministic signals without autonomous LLM pivoting
-        signals = [Signal.model_validate(s) for s in store.load_json(case_id, "signals.json", [])]
         active_findings = [
             Finding(
                 id=f"F-BASE-{i:03d}",
@@ -115,7 +146,35 @@ def evaluate_case(
     else:
         active_findings = [f for f in all_findings if f.status == "verified"]
 
-    answer_key = _load_answer_key()
+    is_hq_scenario = bool(case.scenario)
+    if is_hq_scenario:
+        answer_key = _load_answer_key()
+        reference_manifest = SCENARIO_MANIFEST
+        scenario_id = "hq-breach"
+        reference_label = "scenario answer key"
+    else:
+        answer_key = _reference_from_signals(signals, all_findings)
+        source_names = ", ".join(source.name for source in case.sources) or "uploaded evidence"
+        reference_entities = list(dict.fromkeys(entity for signal in signals for entity in signal.entities))[:12]
+        reference_manifest = BenchmarkScenarioManifest(
+            scenario_id="uploaded-dataset",
+            name=f"Uploaded dataset benchmark: {case.title}",
+            dataset_source=f"Uploaded evidence: {source_names}",
+            telemetry_layers=sorted({source.kind for source in case.sources}) or ["Normalised SIEM events"],
+            license="User-supplied evidence",
+            event_count=case.event_count or len(events),
+            expected_techniques=len(answer_key),
+            expected_entities=reference_entities,
+            limitations=(
+                "This uploaded dataset has no external answer key. The unique techniques in the deterministic "
+                "rule signals are used as the reference set, so these figures measure reference coverage and "
+                "evidence grounding, not real-world precision. Extra verified findings are treated as additional "
+                "discoveries, not false positives."
+            ),
+        )
+        scenario_id = "uploaded-dataset"
+        reference_label = "rule-signal reference"
+
     expected_tids = [str(item["technique_id"]) for item in answer_key]
 
     # Map each answer_key entry to matching case events by technique/signals
@@ -268,18 +327,18 @@ def evaluate_case(
     missed_suffix = f"; missed {', '.join(missed)}" if missed else ""
     wf_label = "Autonomous planner" if workflow == "autonomous_planner" else "Fixed rule baseline"
     notes = (
-        f"Scenario result ({wf_label}): {tp}/{len(per_technique)} techniques matched "
+        f"{reference_label.title()} result ({wf_label}): {tp}/{len(per_technique)} techniques matched "
         f"(F1={f1:.3f}, Precision={precision:.3f}, Recall={recall:.3f}, "
         f"grounding={grounding_precision * 100:.1f}%){missed_suffix}."
     )
     result = BenchmarkRunResult(
         id=run_id,
         case_id=case_id,
-        scenario_id="hq-breach",
+        scenario_id=scenario_id,
         workflow=workflow,
         model=model_name,
         evaluated_at=now_iso(),
-        manifest=SCENARIO_MANIFEST.model_copy(update={"event_count": case.event_count or 2138}),
+        manifest=reference_manifest.model_copy(update={"event_count": case.event_count or reference_manifest.event_count}),
         metrics=metrics,
         per_technique=per_technique,
         notes=notes,

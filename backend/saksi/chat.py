@@ -6,6 +6,7 @@ Citations are checked against real event ids. Invented ids are listed in `unknow
 
 from __future__ import annotations
 
+import os
 import re
 import uuid
 from typing import Any
@@ -72,9 +73,18 @@ def answer(case_id: str, question: str) -> ChatMessage:
     user = (f"Question: {question}\n"
             f"{log_data({'verified_findings': [_finding_view(f, by_id) for f in verified], 'story_summary': (story or {}).get('summary', ''), 'events': [shield.redact_for_llm(by_id[i]) for i in context_ids]})}")
     settings = config.load_settings()
-    content, usage = llm.complete_json(SYSTEM.replace("{language}", LANGUAGE[lang]), user, "answer_question",
-                                       SCHEMA, model=settings.model, max_tokens=8000)
-    text = re.split(r"</?\s*(?:answer|parameter|citations)", str(content.get("answer") or ""))[0].strip()
+    if not (os.environ.get("SAKSI_FAST_DEMO") == "0" and config.api_key()):
+        content = _rule_answer(question, lang, verified, by_id)
+        model_used = "rule-based current-case retrieval"
+    else:
+        try:
+            content, usage = llm.complete_json(SYSTEM.replace("{language}", LANGUAGE[lang]), user, "answer_question",
+                                               SCHEMA, model=settings.model, max_tokens=8000)
+            model_used = usage.model
+        except llm.LlmError:
+            content = _rule_answer(question, lang, verified, by_id)
+            model_used = "rule-based fallback (LLM unavailable)"
+    text = re.split(r"</?\s*(?:answer|parameter|citations)\b", str(content.get("answer") or ""))[0].strip()
     if not text:
         raise llm.LlmError("answer_question: empty answer")
 
@@ -101,7 +111,7 @@ def answer(case_id: str, question: str) -> ChatMessage:
         "question_sha256": custody.canonical_hash(question),
         "answer_sha256": custody.canonical_hash(text),
         "cited": [c.event_id for c in citations],
-        "model": usage.model,
+        "model": model_used,
     })
     message.ledger_seq = entry.seq
     user_message = ChatMessage(id=f"msg-{uuid.uuid4().hex[:12]}", role="user", content=question, lang=lang, ts=now_iso())
@@ -128,6 +138,75 @@ def _append(case_id: str, message: ChatMessage) -> None:
 def _strings(value: Any) -> list[str]:
     raw = value if isinstance(value, list) else []
     return [str(item).strip() for item in raw if str(item).strip()]
+
+
+def _rule_answer(question: str, lang: Lang, verified: list[Finding], by_id: dict[str, Event]) -> dict[str, Any]:
+    """Answer from the active case only when the LLM is unavailable. Nothing is borrowed from another case."""
+    if not verified:
+        return {
+            "answer": ("Tiada penemuan yang disahkan dalam kes ini lagi. Jalankan siasatan terlebih dahulu."
+                       if lang == "ms" else
+                       "There are no verified findings in this case yet. Run the investigation first."),
+            "citations": [], "verified_points": [], "hypotheses": [],
+            "uncertainty": "Rule-based answer: the current case has no verified findings.",
+        }
+
+    keys = _keywords(question)
+
+    def score(finding: Finding) -> int:
+        blob = " ".join([finding.title, finding.summary, finding.tactic, finding.technique_id]).lower()
+        total = sum(3 for key in keys if key in blob)
+        for eid in finding.evidence_ids:
+            event = by_id.get(eid)
+            if event is None:
+                continue
+            evidence_blob = " ".join(str(value) for value in (
+                event.message, event.host, event.user, event.process, event.command_line,
+                event.src_ip, event.dst_ip, event.event_type,
+            ) if value).lower()
+            total += sum(1 for key in keys if key in evidence_blob)
+        return total
+
+    ranked = sorted(verified, key=lambda finding: (-score(finding), finding.id))
+    chosen = ranked[:4] if any(score(finding) > 0 for finding in ranked) else verified[:4]
+    evidence_ids = [eid for finding in chosen for eid in finding.evidence_ids[:2]]
+    evidence_ids = [eid for eid in dict.fromkeys(evidence_ids) if eid in by_id][:8]
+    cited = [by_id[eid] for eid in evidence_ids]
+
+    users = list(dict.fromkeys(event.user for event in cited if event.user))[:6]
+    hosts = list(dict.fromkeys(event.host for event in cited if event.host))[:6]
+    techniques = list(dict.fromkeys(f"{finding.technique_id} {finding.tactic}" for finding in chosen))
+
+    if lang == "ms":
+        opening = f"Kes ini mempunyai {len(verified)} penemuan yang disahkan. Penemuan yang paling berkaitan dengan soalan ialah:"
+        lines = [f"- {finding.title} ({finding.technique_id}, {finding.tactic})" for finding in chosen]
+        extra = []
+        if users:
+            extra.append(f"Akaun yang muncul dalam bukti: {', '.join(users)}.")
+        if hosts:
+            extra.append(f"Hos yang muncul dalam bukti: {', '.join(hosts)}.")
+    else:
+        opening = f"This case has {len(verified)} verified findings. The findings most relevant to the question are:"
+        lines = [f"- {finding.title} ({finding.technique_id}, {finding.tactic})" for finding in chosen]
+        extra = []
+        if users:
+            extra.append(f"Accounts appearing in the cited evidence: {', '.join(users)}.")
+        if hosts:
+            extra.append(f"Hosts appearing in the cited evidence: {', '.join(hosts)}.")
+
+    answer = "\n".join([opening, *lines, *extra])
+    if evidence_ids:
+        answer += ("\nBukti: " if lang == "ms" else "\nEvidence receipts: ") + ", ".join(evidence_ids) + "."
+    return {
+        "answer": answer,
+        "citations": [{"event_id": eid} for eid in evidence_ids],
+        "verified_points": [f"{finding.title} ({finding.technique_id})" for finding in chosen]
+                          + ([f"Techniques in context: {', '.join(techniques)}"] if techniques else []),
+        "hypotheses": [],
+        "uncertainty": ("Jawapan ini dihasilkan secara peraturan daripada kes semasa sahaja; model LLM tidak digunakan."
+                        if lang == "ms" else
+                        "This answer was generated by rule-based retrieval from the current case only; the LLM was not used."),
+    }
 
 
 def _finding_view(finding: Finding, by_id: dict[str, Event]) -> dict[str, Any]:
