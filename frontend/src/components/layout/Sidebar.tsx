@@ -1,4 +1,4 @@
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   Bot,
@@ -6,6 +6,7 @@ import {
   FileSearch,
   FileText,
   LayoutDashboard,
+  LogOut,
   MessageSquare,
   Network,
   PanelLeftClose,
@@ -16,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useActiveCaseId } from "@/lib/activeCase";
+import { logout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -182,6 +184,11 @@ function SidebarContent({
 }) {
   const activeCaseId = useActiveCaseId();
   const analystName = useAnalystName();
+  const navigate = useNavigate();
+
+  function signOut() {
+    void logout().finally(() => navigate("/login", { replace: true }));
+  }
 
   return (
     <>
@@ -227,6 +234,18 @@ function SidebarContent({
           )}
           {collapsed && <span className="sr-only">{analystName}</span>}
         </div>
+        {onToggleCollapsed && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cn("w-full justify-start text-xs", collapsed && "justify-center px-0")}
+            onClick={signOut}
+            aria-label="Sign out"
+          >
+            <LogOut />
+            {!collapsed && "Sign out"}
+          </Button>
+        )}
         {onToggleCollapsed && (
           <Button
             variant="ghost"

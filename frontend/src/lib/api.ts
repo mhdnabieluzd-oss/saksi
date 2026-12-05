@@ -27,9 +27,13 @@ import type {
   ExecutionMode,
   BenchmarkRunResult,
 } from "./types";
+import { clearToken, getToken } from "./auth";
 
-const envApiUrl = import.meta.env.VITE_API_URL as string | undefined;
-export const API_BASE = envApiUrl ? `${envApiUrl}/api` : "/api";
+const PRODUCTION_API_ORIGIN = "https://saksi-production.up.railway.app";
+const envApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
+const apiOrigin = envApiUrl || (import.meta.env.DEV ? window.location.origin : PRODUCTION_API_ORIGIN);
+export const API_BASE = `${apiOrigin.replace(/\/api$/, "")}/api`;
+export const WS_BASE = `${apiOrigin.replace(/\/api$/, "").replace(/^http/, "ws")}/ws`;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -86,12 +90,21 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (typeof init.body === "string") headers.set("Content-Type", "application/json");
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   } catch {
     throw new ApiError(0, "Backend unreachable");
+  }
+  if (res.status === 401) {
+    clearToken();
+    if (!window.location.pathname.startsWith("/login")) {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.assign(`/login?next=${next}`);
+    }
   }
   if (!res.ok) throw new ApiError(res.status, await readDetail(res));
   return (await res.json()) as T;
@@ -244,5 +257,23 @@ export const getReport = (caseId: string, lang: Lang = "en") =>
   request<Report>(`${casePath(caseId)}/report${query({ lang })}`);
 export const reportPdfUrl = (caseId: string, lang: Lang = "en") =>
   `${API_BASE}${casePath(caseId)}/report.pdf${query({ lang })}`;
+
+export async function downloadReportPdf(caseId: string, lang: Lang = "en"): Promise<void> {
+  const headers = new Headers({ Accept: "application/pdf" });
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(reportPdfUrl(caseId, lang), { headers });
+  if (!response.ok) throw new ApiError(response.status, await readDetail(response));
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `SAKSI_${caseId}_${lang}.pdf`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 export const verifyReportHash = (caseId: string, hash: string) =>
   request<ReportHashCheck>(`/verify/report${query({ case_id: caseId, hash })}`);

@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 .pytest_cache/
 .venv/
+.venv313/
 venv/
 *.egg-info/
 dist/
@@ -41,3 +42,4 @@ Thumbs.db
 
 dataset (fake)/
 dataset (real)/
+testing_datasets/

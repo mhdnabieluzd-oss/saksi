@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 from fastapi.testclient import TestClient
 
-from saksi import benchmark, custody, pipeline, planner, responses, tool_registry
+from saksi import auth, benchmark, custody, pipeline, planner, responses, tool_registry
 from saksi.api import app
 from saksi.ingest.ingest import create_case_from_files
 from saksi.ingest.scenario import ensure_scenario
 
 client = TestClient(app)
+client.headers.update({"Authorization": f"Bearer {auth.issue_token()}"})
 
 
 def _make_completed_case() -> str:

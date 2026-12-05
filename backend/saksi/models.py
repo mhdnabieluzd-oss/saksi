@@ -540,8 +540,13 @@ class ReportRequest(BaseModel):
 class ReportHashCheck(BaseModel):
     case_id: str
     report_hash: str
-    match: bool
+    match: bool                               # overall verdict: report bytes + custody chain
     lang: Optional[Lang] = None
+    report_match: Optional[bool] = None       # report hash itself still matches
+    custody_ok: Optional[bool] = None         # ledger chain, event Merkle root and seal
+    broken_at: Optional[int] = None           # first broken ledger entry, when known
+    signature_valid: Optional[bool] = None
+    detail: Optional[str] = None
 
 
 # ---------------------------------------------------------------- cases and overview

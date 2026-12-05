@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AgentEvent, AgentName, AgentStatus, RunStatus, WsMessage } from "./types";
 import { invalidateCase } from "./queries";
+import { WS_BASE } from "./api";
+import { clearToken, getToken } from "./auth";
 
 export type StreamLinkPhase = "connecting" | "live" | "reconnecting";
 
@@ -105,8 +107,12 @@ export function useCaseStream(caseId: string | undefined): CaseStreamState {
 
     let everOpened = false;
     const connect = () => {
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      socket = new WebSocket(`${protocol}//${window.location.host}/ws/cases/${encodeURIComponent(id)}`);
+      const token = getToken();
+      if (!token) {
+        update((s) => ({ ...s, connected: false, link: "connecting" }));
+        return;
+      }
+      socket = new WebSocket(`${WS_BASE}/cases/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`);
       socket.onopen = () => {
         attempt = 0;
         everOpened = true;
@@ -116,8 +122,15 @@ export function useCaseStream(caseId: string | undefined): CaseStreamState {
         const msg = parseMessage(event.data);
         if (msg) handle(msg);
       };
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         socket = null;
+        if (event.code === 4401) {
+          clearToken();
+          if (!window.location.pathname.startsWith("/login")) {
+            window.location.assign("/login");
+          }
+          return;
+        }
         update((s) => ({
           ...s,
           connected: false,

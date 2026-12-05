@@ -106,6 +106,27 @@ def _edge_candidates(e: Event, ip_host: dict[str, str], known_hosts: set[str]) -
         if path:
             out.append((_proc(e.process, host), f"file:{path}", "created"))
 
+    # Generic SIEM exports use their own event names (for example c2_beacon_outbound or
+    # failed_logon). They still carry the host/user/IP entities the attack map needs, so fall
+    # back to the strongest observed relationship instead of silently dropping the event.
+    if not out:
+        label = e.event_type.replace("_", " ")
+        if e.src_ip and e.dst_ip:
+            source, target = _endpoint(e.src_ip, ip_host), _endpoint(e.dst_ip, ip_host)
+            out.append((source, target, label))
+            if host and f"host:{host}" not in (source, target):
+                out.append((f"host:{host}", target, label))
+        elif e.src_ip and host:
+            out.append((_endpoint(e.src_ip, ip_host), f"host:{host}", label))
+        elif host and e.dst_ip:
+            out.append((f"host:{host}", _endpoint(e.dst_ip, ip_host), label))
+        elif user_node and host:
+            out.append((user_node, f"host:{host}", label))
+        elif user_node and e.dst_ip:
+            out.append((user_node, _endpoint(e.dst_ip, ip_host), label))
+        elif e.process and host:
+            out.append((f"host:{host}", _proc(e.process, host), label))
+
     return out
 
 

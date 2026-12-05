@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from saksi import api
+from saksi import api, auth
 from saksi.models import AgentEvent, Finding, LlmHealth, RunStatus
 from saksi.tests.sample_report import sample_report
 
@@ -21,7 +21,9 @@ CSV_BODY = b"timestamp,user,host,message\n2026-11-03T10:00:00Z,alice,WS-01,logon
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(api.app)
+    test_client = TestClient(api.app)
+    test_client.headers.update({"Authorization": f"Bearer {auth.issue_token()}"})
+    return test_client
 
 
 @pytest.fixture
@@ -308,7 +310,13 @@ def test_report_generate_fetch_pdf_and_verify(client: TestClient, fakes: SimpleN
     assert pdf.content.startswith(b"%PDF")
 
     match = client.get("/api/verify/report", params={"case_id": case_id, "hash": report["report_hash"]})
-    assert match.json() == {"case_id": case_id, "report_hash": report["report_hash"], "match": True, "lang": "ms"}
+    body = match.json()
+    assert body["case_id"] == case_id
+    assert body["report_hash"] == report["report_hash"]
+    assert body["match"] is True
+    assert body["lang"] == "ms"
+    assert body["report_match"] is True
+    assert body["custody_ok"] is True
     miss = client.get("/api/verify/report", params={"case_id": case_id, "hash": "0" * 64}).json()
     assert miss["match"] is False and miss["lang"] is None
 
@@ -341,6 +349,33 @@ def test_missing_graph_and_story_are_404_with_help(client: TestClient) -> None:
         assert "Run the investigation first" in response.json()["detail"]
 
 
+def test_api_requires_bearer_session_and_login():
+    anon = TestClient(api.app)
+    assert anon.get("/api/cases").status_code == 401
+    assert anon.post("/api/auth/login", json={"username": "dfir", "password": "wrong"}).status_code == 401
+    ok = anon.post("/api/auth/login", json={"username": "dfir", "password": "cyberdfirsoc"})
+    assert ok.status_code == 200
+    token = ok.json()["token"]
+    assert token
+    assert anon.get("/api/cases", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
+def test_report_verify_rejects_a_tampered_custody_chain(client: TestClient, fakes: SimpleNamespace) -> None:
+    case_id = _scenario(client)["id"]
+    report = client.post(f"/api/cases/{case_id}/report", json={"lang": "en", "classification": "SULIT"}).json()
+    clean = client.get("/api/verify/report", params={"case_id": case_id, "hash": report["report_hash"]}).json()
+    assert clean["match"] is True and clean["custody_ok"] is True
+    assert client.post(f"/api/cases/{case_id}/ledger/tamper").status_code == 200
+    broken = client.get("/api/verify/report", params={"case_id": case_id, "hash": report["report_hash"]}).json()
+    assert broken["match"] is False
+    assert broken["report_match"] is True
+    assert broken["custody_ok"] is False
+    assert broken["broken_at"] is not None
+    assert client.post(f"/api/cases/{case_id}/ledger/restore").status_code == 200
+    restored = client.get("/api/verify/report", params={"case_id": case_id, "hash": report["report_hash"]}).json()
+    assert restored["match"] is True
+
+
 def test_unknown_api_path_is_json_404_not_spa(client: TestClient) -> None:
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
@@ -349,7 +384,8 @@ def test_unknown_api_path_is_json_404_not_spa(client: TestClient) -> None:
 
 def test_websocket_sends_run_status_then_history(client: TestClient, fakes: SimpleNamespace) -> None:
     case_id = _scenario(client)["id"]
-    with client.websocket_connect(f"/ws/cases/{case_id}") as socket:
+    token = auth.issue_token()
+    with client.websocket_connect(f"/ws/cases/{case_id}?token={token}") as socket:
         first = socket.receive_json()
         assert first["type"] == "run_status"
         assert first["data"]["case_id"] == case_id
@@ -360,8 +396,9 @@ def test_websocket_sends_run_status_then_history(client: TestClient, fakes: Simp
 
 
 def test_websocket_unknown_case_closes_4404(client: TestClient) -> None:
+    token = auth.issue_token()
     with pytest.raises(WebSocketDisconnect) as closed:
-        with client.websocket_connect("/ws/cases/CASE-2026-9999") as socket:
+        with client.websocket_connect(f"/ws/cases/CASE-2026-9999?token={token}") as socket:
             socket.receive_json()
     assert closed.value.code == 4404
 

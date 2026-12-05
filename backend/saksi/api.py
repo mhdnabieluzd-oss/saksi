@@ -1,3 +1,4 @@
+# FORCE REBUILD v2 - CORS WILDCARD
 """FastAPI HTTP layer for SAKSI: REST routes, the run WebSocket and the built single-page app.
 
 Agent-layer modules (pipeline, bus, chat, llm, agents.*) are imported lazily so this file loads
@@ -11,6 +12,8 @@ import importlib
 import re
 import shutil
 import tempfile
+import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Optional
@@ -32,8 +35,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter
 
-from saksi import benchmark, custody, planner, report_pdf, responses, store, tool_registry
 from saksi.config import BASE_DIR, PLATFORM_DIR, load_settings, save_settings
+from saksi import auth, benchmark, custody, graphs, planner, report_pdf, responses, store, tool_registry
 from saksi.ingest.ingest import case_stats, create_case_from_files
 from saksi.ingest.scenario import ensure_scenario
 from saksi.models import (
@@ -79,9 +82,10 @@ DIST_DIR = PLATFORM_DIR / "frontend" / "dist" if (PLATFORM_DIR / "frontend").exi
 CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://saksi-mauve.vercel.app",       
-    "https://saksi-*.vercel.app",            
+    "https://saksi-mauve.vercel.app",
+    "https://saksi-production.up.railway.app",
 ]
+CORS_ORIGIN_REGEX = r"https://saksi-[a-z0-9-]+\.vercel\.app"
 
 _SIGNALS = TypeAdapter(list[Signal])
 _FINDINGS = TypeAdapter(list[Finding])
@@ -92,8 +96,9 @@ _evidence_cache: dict[str, tuple[int, int, int]] = {}  # case_id -> (events mtim
 app = FastAPI(title="SAKSI API", version="1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],          
-    allow_credentials=False,      
+    allow_origins=CORS_ORIGINS,
+    allow_origin_regex=CORS_ORIGIN_REGEX,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -245,6 +250,100 @@ def _stored_report(case_id: str, lang: Lang) -> Report:
     return report
 
 
+# ---------------------------------------------------------------- authentication
+PUBLIC_API_PATHS = {"/api/health", "/api/auth/login", "/api/verify/report"}
+_LOGIN_LOCK = threading.Lock()
+_LOGIN_FAILURES: dict[str, list[float]] = {}
+LOGIN_WINDOW_SECONDS = 300
+LOGIN_MAX_FAILURES = 8
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",", 1)[0].strip() or (request.client.host if request.client else "unknown")
+
+
+def _login_allowed(ip: str) -> bool:
+    now = time.monotonic()
+    with _LOGIN_LOCK:
+        recent = [stamp for stamp in _LOGIN_FAILURES.get(ip, []) if now - stamp < LOGIN_WINDOW_SECONDS]
+        _LOGIN_FAILURES[ip] = recent
+        return len(recent) < LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(ip: str) -> None:
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.setdefault(ip, []).append(time.monotonic())
+
+
+def _clear_login_failures(ip: str) -> None:
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.pop(ip, None)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class AuthStatus(BaseModel):
+    authenticated: bool
+    username: Optional[str] = None
+    expires_in: Optional[int] = None
+    token: Optional[str] = None
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
+@app.middleware("http")
+async def require_analyst_session(request: Request, call_next):
+    """Require a bearer session for every API route except health and public verification."""
+    path = request.url.path.rstrip("/") or "/"
+    if request.method == "OPTIONS" or not path.startswith("/api"):
+        return await call_next(request)
+    if path in PUBLIC_API_PATHS:
+        return await call_next(request)
+    username = auth.verify_token(auth.bearer_token(request.headers.get("Authorization")))
+    if not username:
+        return JSONResponse(status_code=401, content={"detail": "Sign in to continue."})
+    request.state.username = username
+    return await call_next(request)
+
+
+@app.post("/api/auth/login", response_model=AuthStatus)
+def login(body: LoginRequest, request: Request) -> AuthStatus:
+    ip = _client_ip(request)
+    if not _login_allowed(ip):
+        raise HTTPException(429, "Too many sign-in attempts. Try again in a few minutes.")
+    if not auth.authenticate(body.username, body.password):
+        _record_login_failure(ip)
+        raise HTTPException(401, "Invalid username or password.")
+    _clear_login_failures(ip)
+    return AuthStatus(authenticated=True, username=auth.USERNAME, expires_in=auth.TOKEN_TTL_SECONDS,
+                      token=auth.issue_token())
+
+
+@app.get("/api/auth/me", response_model=AuthStatus)
+def auth_me(request: Request) -> AuthStatus:
+    return AuthStatus(authenticated=True, username=getattr(request.state, "username", auth.USERNAME))
+
+
+@app.post("/api/auth/logout", response_model=AuthStatus)
+def auth_logout() -> AuthStatus:
+    """Tokens are stateless; the client discards its token. The endpoint keeps the flow explicit."""
+    return AuthStatus(authenticated=False)
+
+
 # ---------------------------------------------------------------- health, overview, settings
 @app.get("/api/health")
 def health() -> dict[str, Any]:
@@ -391,8 +490,17 @@ def get_event(case_id: str, event_id: str) -> EventDetail:
 def get_graph(case_id: str) -> Graph:
     _summary(case_id)
     data = store.load_json(case_id, "graph.json")
-    if data is None:
-        raise HTTPException(404, f"The graph for {case_id} is not ready. Run the investigation first.")
+    if data is None or not data.get("nodes"):
+        findings = _load_json_list(case_id, "findings.json", _FINDINGS)
+        if any(finding.status != "rejected" for finding in findings):
+            rebuilt = graphs.build_graph(store.load_events(case_id), findings)
+            if rebuilt.nodes:
+                store.save_json(case_id, "graph.json", rebuilt)
+                data = rebuilt.model_dump(mode="json")
+        if data is None or not data.get("nodes"):
+            if data is None:
+                raise HTTPException(404, f"The graph for {case_id} is not ready. Run the investigation first.")
+            return Graph(nodes=[], edges=[], total_nodes=0, truncated=False)
     graph = Graph.model_validate(data)
     if graph.edges and all(e.provenance == "observed" for e in graph.edges):
         for edge in graph.edges:
@@ -409,7 +517,15 @@ def get_story(case_id: str) -> Story:
     data = store.load_json(case_id, "story.json")
     if data is None:
         raise HTTPException(404, f"The story for {case_id} is not ready. Run the investigation first.")
-    return Story.model_validate(data)
+    story = Story.model_validate(data)
+    # Older runs stored a story before the attack graph existed. Rebuild the links so the
+    # timeline and the map stay consistent instead of showing steps with no nodes.
+    if story.steps and any(not step.node_ids for step in story.steps):
+        findings = _load_json_list(case_id, "findings.json", _FINDINGS)
+        rebuilt = graphs.build_story(case_id, findings, get_graph(case_id), store.load_events(case_id))
+        store.save_json(case_id, "story.json", rebuilt)
+        return rebuilt
+    return story
 
 
 # ---------------------------------------------------------------- run and agents
@@ -735,14 +851,37 @@ def verify_report(
 ) -> ReportHashCheck:
     _summary(case_id)
     reporter = _module("agents.reporter")
+    chain = custody.verify(case_id)
+    custody_ok = bool(chain.ok and chain.events_root_ok is not False and chain.signature.valid is not False)
+    custody_note = ""
+    if not chain.ok:
+        custody_note = chain.reason
+    elif chain.events_root_ok is False:
+        custody_note = "The evidence events no longer match the Merkle root recorded at ingestion."
+    elif chain.signature.valid is False:
+        custody_note = "The ML-DSA seal no longer verifies against the custody ledger."
     for lang in ("en", "ms"):
         report = reporter.load_report(case_id, lang)
         if report is not None and report.report_hash == report_hash:
             recomputed = custody.canonical_hash(report.model_dump(mode="json", exclude={"report_hash"}))
-            if recomputed == report_hash:
-                return ReportHashCheck(case_id=case_id, report_hash=report_hash, match=True, lang=lang)
-            return ReportHashCheck(case_id=case_id, report_hash=report_hash, match=False, lang=lang)
-    return ReportHashCheck(case_id=case_id, report_hash=report_hash, match=False, lang=None)
+            report_match = recomputed == report_hash
+            if report_match and custody_ok:
+                detail = "Report hash matches and the custody ledger verifies."
+            elif report_match:
+                detail = f"Report hash matches, but custody verification failed: {custody_note}"
+            else:
+                detail = "Report hash does not match the stored report."
+            return ReportHashCheck(
+                case_id=case_id, report_hash=report_hash, match=report_match and custody_ok,
+                lang=lang, report_match=report_match, custody_ok=custody_ok,
+                broken_at=chain.broken_at, signature_valid=chain.signature.valid, detail=detail,
+            )
+    return ReportHashCheck(
+        case_id=case_id, report_hash=report_hash, match=False, lang=None,
+        report_match=False, custody_ok=custody_ok, broken_at=chain.broken_at,
+        signature_valid=chain.signature.valid,
+        detail="No stored report matches this hash." + (f" {custody_note}" if custody_note else ""),
+    )
 
 
 @app.exception_handler(Exception)
@@ -764,6 +903,9 @@ async def _until_disconnect(websocket: WebSocket) -> None:
 
 @app.websocket("/ws/cases/{case_id}")
 async def case_socket(websocket: WebSocket, case_id: str) -> None:
+    if not auth.verify_token(websocket.query_params.get("token")):
+        await websocket.close(code=4401)
+        return
     await websocket.accept()
     try:
         store.load_case(case_id)

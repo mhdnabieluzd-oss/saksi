@@ -292,7 +292,17 @@ export interface Report {
   template_fallback?: boolean;
   signature_status?: SignatureStatus | null;
 }
-export interface ReportHashCheck { case_id: string; report_hash: string; match: boolean; lang: Lang | null }
+export interface ReportHashCheck {
+  case_id: string;
+  report_hash: string;
+  match: boolean;
+  lang: Lang | null;
+  report_match?: boolean | null;
+  custody_ok?: boolean | null;
+  broken_at?: number | null;
+  signature_valid?: boolean | null;
+  detail?: string | null;
+}
 
 export interface CaseSummary {
   id: string; title: string; created_at: string; status: CaseStatus; severity: Severity | null;

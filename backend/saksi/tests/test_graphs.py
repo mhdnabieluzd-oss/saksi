@@ -181,6 +181,22 @@ def test_story_steps_reference_graph_and_edge_step_set():
     assert edge_by_label(graph, "exfiltration 412 MB")[0].step == 5
 
 
+def test_generic_siem_event_still_builds_an_attack_edge():
+    events = [ev("EV-1", 0, "c2_beacon_outbound", src_ip="10.10.1.10", dst_ip="203.0.113.66",
+                 host="WEB-PORTAL-01", user="LOGISTIK\\svc_web", message="beacon"),
+              ev("EV-2", 10, "failed_logon", host="FS-LOGISTIK-01", user="LOGISTIK\\k.hafiz",
+                 message="bad password")]
+    findings = [fnd("F-001", "Command and Control", ["EV-1"], technique="T1071"),
+                fnd("F-002", "Credential Access", ["EV-2"], technique="T1110")]
+    graph = build_graph(events, findings)
+    node_ids = {n.id for n in graph.nodes}
+    assert "ip:203.0.113.66" in node_ids
+    assert "host:WEB-PORTAL-01" in node_ids
+    assert "user:LOGISTIK\\k.hafiz" in node_ids
+    assert edge_by_label(graph, "c2 beacon outbound")
+    assert edge_by_label(graph, "failed logon")
+
+
 def test_story_with_no_active_findings_is_empty():
     events, findings = scenario()
     rejected_only = [f for f in findings if f.status == "rejected"]

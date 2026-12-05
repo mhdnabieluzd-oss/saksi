@@ -77,6 +77,8 @@ export default function Reports() {
           if (current) verify.mutate(current.report_hash);
         }}
         verifyMatch={verifyMatch}
+        verifyDetail={verify.data?.detail ?? null}
+        reportMatch={verify.data?.report_match ?? null}
       />
 
       <div className="mt-6 flex flex-col gap-4">

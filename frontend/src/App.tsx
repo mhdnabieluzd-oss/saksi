@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { RequireAuth } from "@/components/auth/RequireAuth";
 import { ActiveCaseLayout } from "@/components/layout/ActiveCaseLayout";
 import { AppShell } from "@/components/layout/AppShell";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,6 +14,7 @@ import Reports from "@/pages/app/Reports";
 import Settings from "@/pages/app/Settings";
 import TanyaSaksi from "@/pages/app/TanyaSaksi";
 import Landing from "@/pages/public/Landing";
+import Login from "@/pages/Login";
 import NotFound from "@/pages/NotFound";
 
 export default function App() {
@@ -20,7 +22,15 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Landing />} />
-        <Route path="/app" element={<AppShell />}>
+        <Route path="/login" element={<Login />} />
+        <Route
+          path="/app"
+          element={
+            <RequireAuth>
+              <AppShell />
+            </RequireAuth>
+          }
+        >
           <Route index element={<CommandCentre />} />
           <Route path="investigations" element={<Investigations />} />
           <Route path="benchmarks" element={<Benchmarks />} />

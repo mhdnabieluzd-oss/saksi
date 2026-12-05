@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { CircleAlert, FileDown, LoaderCircle, ShieldCheck, ShieldX } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { reportPdfUrl } from "@/lib/api";
+import { downloadReportPdf } from "@/lib/api";
 import type { Classification, Lang } from "@/lib/types";
 import { CLASSIFICATIONS, LANG_LABEL } from "./labels";
 
@@ -21,6 +23,8 @@ interface ReportControlsProps {
   verifying: boolean;
   onVerify: () => void;
   verifyMatch: boolean | null;
+  verifyDetail?: string | null;
+  reportMatch?: boolean | null;
 }
 
 export function ReportControls({
@@ -36,7 +40,22 @@ export function ReportControls({
   verifying,
   onVerify,
   verifyMatch,
+  verifyDetail,
+  reportMatch,
 }: ReportControlsProps) {
+  const [exporting, setExporting] = useState(false);
+
+  async function exportPdf() {
+    setExporting(true);
+    try {
+      await downloadReportPdf(caseId, lang);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not export the report.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border bg-surface p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -89,11 +108,9 @@ export function ReportControls({
             {generating ? "Generating" : "Generate report"}
           </Button>
           {hasReport ? (
-            <Button asChild variant="outline">
-              <a href={reportPdfUrl(caseId, lang)} download>
-                <FileDown aria-hidden />
-                Export PDF
-              </a>
+            <Button variant="outline" disabled={exporting} onClick={() => void exportPdf()}>
+              {exporting ? <LoaderCircle aria-hidden className="animate-spin" /> : <FileDown aria-hidden />}
+              {exporting ? "Exporting" : "Export PDF"}
             </Button>
           ) : (
             <Button variant="outline" disabled>
@@ -109,11 +126,16 @@ export function ReportControls({
       </div>
 
       {verifyMatch !== null && (
-        <div role="status" className="flex items-center gap-2 text-sm">
+        <div role="status" className="flex flex-col gap-1.5 text-sm">
           {verifyMatch ? (
             <Badge tone="green">
               <ShieldCheck aria-hidden />
-              Hash matches the stored report
+              Report hash and custody chain both verify
+            </Badge>
+          ) : reportMatch ? (
+            <Badge tone="amber">
+              <CircleAlert aria-hidden />
+              Report hash matches, but the custody ledger does not
             </Badge>
           ) : (
             <Badge tone="red">
@@ -121,6 +143,7 @@ export function ReportControls({
               Hash mismatch: the report may have changed
             </Badge>
           )}
+          {verifyDetail && <p className="text-xs text-text-secondary">{verifyDetail}</p>}
         </div>
       )}
 
