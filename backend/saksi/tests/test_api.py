@@ -349,15 +349,32 @@ def test_missing_graph_and_story_are_404_with_help(client: TestClient) -> None:
         assert "Run the investigation first" in response.json()["detail"]
 
 
-def test_api_requires_bearer_session_and_login():
+def test_api_requires_bearer_session_and_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+    test_password = "unit-test-password-only"
+    test_hash = hashlib.sha256(test_password.encode("utf-8")).hexdigest()
+    monkeypatch.setattr(auth, "PASSWORD_HASH", test_hash)
     anon = TestClient(api.app)
     assert anon.get("/api/cases").status_code == 401
-    assert anon.post("/api/auth/login", json={"username": "Analyst@67", "password": "wrong"}).status_code == 401
-    ok = anon.post("/api/auth/login", json={"username": "Analyst@67", "password": "gtck)G3&!"})
+    # Non-ASCII username and token must be rejected cleanly, never raise 500
+    assert anon.post("/api/auth/login", json={"username": "ünîcode", "password": "wrong"}).status_code == 401
+    assert auth.verify_token("ünîcode.sig") is None
+    assert anon.post("/api/auth/login", json={"username": auth.USERNAME, "password": "wrong"}).status_code == 401
+    ok = anon.post("/api/auth/login", json={"username": auth.USERNAME, "password": test_password})
     assert ok.status_code == 200
     token = ok.json()["token"]
     assert token
     assert anon.get("/api/cases", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    # Untrusted origin must not receive private-network preflight approval
+    evil = anon.options(
+        "/api/health",
+        headers={
+            "Origin": "https://evil.example",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Private-Network": "true",
+        },
+    )
+    assert "access-control-allow-private-network" not in {k.lower() for k in evil.headers}
 
 
 def test_report_verify_rejects_a_tampered_custody_chain(client: TestClient, fakes: SimpleNamespace) -> None:

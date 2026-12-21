@@ -1,6 +1,6 @@
 param(
     [switch]$SeedOnly,
-    [int]$BackendPort = 8080,
+    [int]$BackendPort = 8000,
     [int]$FrontendPort = 5173
 )
 
@@ -14,8 +14,12 @@ Write-Host "======================================================" -ForegroundC
 
 # Locate Python virtual environment
 $PythonExe = "python"
-if (Test-Path "$PlatformDir\.venv\Scripts\python.exe") {
+if (Test-Path "$PlatformDir\.venv313\Scripts\python.exe") {
+    $PythonExe = "$PlatformDir\.venv313\Scripts\python.exe"
+} elseif (Test-Path "$PlatformDir\.venv\Scripts\python.exe") {
     $PythonExe = "$PlatformDir\.venv\Scripts\python.exe"
+} elseif (Test-Path "$PlatformDir\..\.venv313\Scripts\python.exe") {
+    $PythonExe = (Resolve-Path "$PlatformDir\..\.venv313\Scripts\python.exe").Path
 } elseif (Test-Path "$PlatformDir\..\.venv\Scripts\python.exe") {
     $PythonExe = (Resolve-Path "$PlatformDir\..\.venv\Scripts\python.exe").Path
 }

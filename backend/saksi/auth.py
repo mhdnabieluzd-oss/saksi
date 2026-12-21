@@ -21,9 +21,7 @@ _DEFAULT_HASH = (
     "R6oeJeHBGf0qIQAp4SywUnscXbTKYabF4WiAppGLkJc="
 )
 PASSWORD_HASH = os.environ.get("SAKSI_DFIR_PASSWORD_HASH") or _DEFAULT_HASH
-SESSION_SECRET = os.environ.get("SAKSI_SESSION_SECRET") or hashlib.sha256(
-    f"saksi-session|{PASSWORD_HASH}".encode("utf-8")
-).hexdigest()
+SESSION_SECRET = os.environ.get("SAKSI_SESSION_SECRET") or secrets.token_hex(32)
 TOKEN_TTL_SECONDS = 2 * 60 * 60
 
 
@@ -56,7 +54,7 @@ def _check_password(password: str) -> bool:
 
 def authenticate(username: str, password: str) -> bool:
     """Constant-time check for the configured analyst account."""
-    user_ok = hmac.compare_digest(username.strip(), USERNAME)
+    user_ok = hmac.compare_digest(username.strip().encode("utf-8"), USERNAME.encode("utf-8"))
     pass_ok = _check_password(password)
     return user_ok and pass_ok
 
@@ -75,8 +73,11 @@ def verify_token(token: Optional[str]) -> Optional[str]:
     if not token or "." not in token:
         return None
     body, signature = token.rsplit(".", 1)
-    expected = _b64(hmac.new(SESSION_SECRET.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest())
-    if not hmac.compare_digest(signature, expected):
+    try:
+        expected = _b64(hmac.new(SESSION_SECRET.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest())
+    except UnicodeEncodeError:
+        return None
+    if not hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8")):
         return None
     try:
         username, expires, _nonce = _unb64(body).decode("utf-8").split("|", 2)
@@ -84,7 +85,7 @@ def verify_token(token: Optional[str]) -> Optional[str]:
             return None
     except (ValueError, UnicodeDecodeError):
         return None
-    return username if hmac.compare_digest(username, USERNAME) else None
+    return username if hmac.compare_digest(username.encode("utf-8"), USERNAME.encode("utf-8")) else None
 
 
 def bearer_token(authorization: Optional[str]) -> Optional[str]:

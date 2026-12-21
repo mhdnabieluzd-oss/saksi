@@ -1,4 +1,3 @@
-# FORCE REBUILD v2 - CORS WILDCARD
 """FastAPI HTTP layer for SAKSI: REST routes, the run WebSocket and the built single-page app.
 
 Agent-layer modules (pipeline, bus, chat, llm, agents.*) are imported lazily so this file loads
@@ -17,6 +16,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Optional
+from urllib.parse import urlencode
 
 from fastapi import (
     FastAPI,
@@ -86,6 +86,7 @@ CORS_ORIGINS = [
     "https://saksi-production.up.railway.app",
 ]
 CORS_ORIGIN_REGEX = r"https://saksi-[a-z0-9-]+\.vercel\.app"
+_CORS_ORIGIN_PATTERN = re.compile(CORS_ORIGIN_REGEX)
 
 _SIGNALS = TypeAdapter(list[Signal])
 _FINDINGS = TypeAdapter(list[Finding])
@@ -258,22 +259,47 @@ LOGIN_WINDOW_SECONDS = 300
 LOGIN_MAX_FAILURES = 5
 
 
+def _origin_allowed(origin: Optional[str]) -> bool:
+    if not origin:
+        return False
+    return origin in CORS_ORIGINS or bool(_CORS_ORIGIN_PATTERN.fullmatch(origin))
+
+
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",", 1)[0].strip() or (request.client.host if request.client else "unknown")
+    parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+    if parts:
+        # Use the rightmost entry appended by the immediate reverse proxy rather than a client-supplied prefix.
+        return parts[-1]
+    return request.client.host if request.client else "unknown"
+
+
+def _prune_login_failures(now: float) -> None:
+    if len(_LOGIN_FAILURES) < 1000:
+        return
+    expired = [key for key, stamps in _LOGIN_FAILURES.items()
+               if not any(now - stamp < LOGIN_WINDOW_SECONDS for stamp in stamps)]
+    for key in expired:
+        _LOGIN_FAILURES.pop(key, None)
 
 
 def _login_allowed(ip: str) -> bool:
     now = time.monotonic()
     with _LOGIN_LOCK:
+        _prune_login_failures(now)
         recent = [stamp for stamp in _LOGIN_FAILURES.get(ip, []) if now - stamp < LOGIN_WINDOW_SECONDS]
-        _LOGIN_FAILURES[ip] = recent
+        if recent:
+            _LOGIN_FAILURES[ip] = recent
+        else:
+            _LOGIN_FAILURES.pop(ip, None)
         return len(recent) < LOGIN_MAX_FAILURES
 
 
 def _record_login_failure(ip: str) -> None:
+    now = time.monotonic()
     with _LOGIN_LOCK:
-        _LOGIN_FAILURES.setdefault(ip, []).append(time.monotonic())
+        _prune_login_failures(now)
+        _LOGIN_FAILURES.setdefault(ip, []).append(now)
 
 
 def _clear_login_failures(ip: str) -> None:
@@ -296,7 +322,10 @@ class AuthStatus(BaseModel):
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.headers.get("access-control-request-private-network") == "true":
+    if (
+        request.headers.get("access-control-request-private-network") == "true"
+        and _origin_allowed(request.headers.get("origin"))
+    ):
         response.headers.setdefault("Access-Control-Allow-Private-Network", "true")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -837,7 +866,9 @@ def get_report(case_id: str, lang: Lang = "en") -> Report:
 def get_report_pdf(case_id: str, request: Request, lang: Lang = "en") -> Response:
     _summary(case_id)
     report = _stored_report(case_id, lang)
-    verify_url = str(request.base_url) + f"api/verify/report?case_id={case_id}&hash={report.report_hash}"
+    verify_url = str(request.base_url) + "api/verify/report?" + urlencode(
+        {"case_id": case_id, "hash": report.report_hash}
+    )
     pdf = report_pdf.render_pdf(report, verify_url)
     return Response(
         content=pdf,
