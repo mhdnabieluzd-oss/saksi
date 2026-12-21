@@ -29,7 +29,7 @@ import type {
 } from "./types";
 import { clearToken, getToken } from "./auth";
 
-const PRODUCTION_API_ORIGIN = "https://saksi-production.up.railway.app";
+const PRODUCTION_API_ORIGIN = "https://saksi-api.onrender.com";
 const envApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "");
 const apiOrigin = envApiUrl || (import.meta.env.DEV ? window.location.origin : PRODUCTION_API_ORIGIN);
 export const API_BASE = `${apiOrigin.replace(/\/api$/, "")}/api`;

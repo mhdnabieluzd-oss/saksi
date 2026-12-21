@@ -81,7 +81,7 @@ def _chat(**kwargs: Any) -> Any:
 _DEFAULT_CHAT_REF = _chat
 
 
-def _is_fast_workflow() -> bool:
+def is_fast_workflow() -> bool:
     """Use the fast deterministic workflow engine unless a test monkeypatched _chat or SAKSI_LIVE_LLM=1."""
     if _chat is not _DEFAULT_CHAT_REF:
         return False
@@ -89,6 +89,9 @@ def _is_fast_workflow() -> bool:
         return False
     # SAKSI_FAST_DEMO=0 with an API key set also means "use the real model" (as .env.example documents).
     return not (os.environ.get("SAKSI_FAST_DEMO") == "0" and config.api_key())
+
+
+_is_fast_workflow = is_fast_workflow
 
 
 _HQ_MARKERS = ("WEB-PORTAL-01", "FS-LOGISTIK-01", "203.0.113.66")

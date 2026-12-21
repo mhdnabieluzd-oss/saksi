@@ -83,7 +83,7 @@ CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "https://saksi-mauve.vercel.app",
-    "https://saksi-production.up.railway.app",
+    "https://saksi-api.onrender.com",
 ]
 CORS_ORIGIN_REGEX = r"https://saksi-[a-z0-9-]+\.vercel\.app"
 _CORS_ORIGIN_PATTERN = re.compile(CORS_ORIGIN_REGEX)

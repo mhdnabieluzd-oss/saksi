@@ -6,7 +6,6 @@ Citations are checked against real event ids. Invented ids are listed in `unknow
 
 from __future__ import annotations
 
-import os
 import re
 import uuid
 from typing import Any
@@ -73,7 +72,7 @@ def answer(case_id: str, question: str) -> ChatMessage:
     user = (f"Question: {question}\n"
             f"{log_data({'verified_findings': [_finding_view(f, by_id) for f in verified], 'story_summary': (story or {}).get('summary', ''), 'events': [shield.redact_for_llm(by_id[i]) for i in context_ids]})}")
     settings = config.load_settings()
-    if not (os.environ.get("SAKSI_FAST_DEMO") == "0" and config.api_key()):
+    if llm.is_fast_workflow() or not config.api_key():
         content = _rule_answer(question, lang, verified, by_id)
         model_used = "rule-based current-case retrieval"
     else:
