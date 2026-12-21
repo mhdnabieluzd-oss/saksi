@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: saksi-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: SAKSI_FAST_DEMO
+        value: "1"
+      - key: SAKSI_SESSION_SECRET
+        generateValue: true
+      - key: SAKSI_DFIR_USERNAME
+        value: Analyst@67

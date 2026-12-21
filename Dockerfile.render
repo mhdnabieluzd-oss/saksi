@@ -1,0 +1,22 @@
+# Render Docker build (context: repo root) so fixtures/scenarios/seed_demo.py are available
+# and CASE-2026-0001 is automatically seeded on cold start.
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends gcc && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt ./backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
+
+COPY backend ./backend
+COPY fixtures ./fixtures
+COPY scenarios ./scenarios
+COPY scripts/seed_demo.py ./scripts/seed_demo.py
+
+WORKDIR /app/backend
+
+ENV PYTHONPATH=/app/backend
+EXPOSE 10000
+
+CMD ["sh", "-c", "if [ ! -d /app/backend/data/cases/CASE-2026-0001 ]; then python /app/scripts/seed_demo.py; fi && uvicorn saksi.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
