@@ -1,7 +1,7 @@
 {
   "case_id": "CASE-2026-0001",
   "lang": "en",
-  "classification": "SULIT",
+  "classification": "CONFIDENTIAL",
   "generated_at": "2026-11-09T11:36:42Z",
   "model": "deepseek/deepseek-v4.1-flash-1017",
   "title": "Commander's Brief: Multi-Stage Intrusion & Data Exfiltration at Markas Logistik",
@@ -345,7 +345,7 @@
     "signature_algorithm": "ML-DSA-65 (FIPS 204)",
     "signature_valid": true
   },
-  "report_hash": "b228eb414a716f40129c2057b53e0225c4d21efbfbe7f2a651615af3283dc3d9",
+  "report_hash": "6b4ac6ace36e0ad57f289a8f4eec5953dd51af50cb89aa819f5f285c94167f85",
   "template_fallback": false,
   "signature_status": null
 }

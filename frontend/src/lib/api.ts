@@ -251,7 +251,7 @@ export const sendChat = (caseId: string, req: ChatRequest) =>
 
 export const generateReport = (
   caseId: string,
-  req: ReportRequest = { lang: "en", classification: "SULIT" },
+  req: ReportRequest = { lang: "en", classification: "CONFIDENTIAL" },
 ) => send<Report>("POST", `${casePath(caseId)}/report`, req);
 export const getReport = (caseId: string, lang: Lang = "en") =>
   request<Report>(`${casePath(caseId)}/report${query({ lang })}`);

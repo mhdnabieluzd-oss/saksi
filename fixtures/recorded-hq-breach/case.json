@@ -4,7 +4,7 @@
   "created_at": "2026-11-08T01:12:04Z",
   "status": "completed",
   "severity": "critical",
-  "classification": "SULIT",
+  "classification": "CONFIDENTIAL",
   "scenario": true,
   "recorded_run": true,
   "recorded_at": "2026-11-08T01:16:33Z",

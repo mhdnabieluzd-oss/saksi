@@ -4,7 +4,7 @@
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 export type SourceKind = "web" | "sysmon" | "siem" | "generic";
-export type Classification = "TERHAD" | "SULIT" | "RAHSIA" | "RAHSIA BESAR";
+export type Classification = "CONFIDENTIAL";
 export type CaseStatus = "new" | "running" | "completed" | "failed";
 export type AgentName = "triage" | "investigator" | "verifier" | "reporter";
 export type AgentState = "idle" | "queued" | "running" | "completed" | "failed" | "requires_review";

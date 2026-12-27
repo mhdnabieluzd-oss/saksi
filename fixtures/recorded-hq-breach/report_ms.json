@@ -1,7 +1,7 @@
 {
   "case_id": "CASE-2026-0001",
   "lang": "ms",
-  "classification": "SULIT",
+  "classification": "CONFIDENTIAL",
   "generated_at": "2026-11-09T11:36:43Z",
   "model": "deepseek/deepseek-v4.1-flash-1017",
   "title": "Taklimat Panglima: Pencerobohan Berbilang Peringkat & Eksfiltrasi Data di Markas Logistik",
@@ -345,7 +345,7 @@
     "signature_algorithm": "ML-DSA-65 (FIPS 204)",
     "signature_valid": true
   },
-  "report_hash": "cfc067938c9a18a0c2b9c2f4d7fabe76c90c2536253700def2c480495a8ea4ec",
+  "report_hash": "adff53f30d2bf345153dbe3f76e5e6d542162a5cc5ce51a56c26735e658dd504",
   "template_fallback": false,
   "signature_status": null
 }

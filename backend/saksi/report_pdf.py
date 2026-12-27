@@ -26,10 +26,7 @@ INK = (28, 28, 30)
 MUTED = (104, 104, 112)
 ACCENT = (30, 64, 110)
 RULE_COLOURS = {
-    "TERHAD": (0, 96, 140),
-    "SULIT": (176, 96, 0),
-    "RAHSIA": (160, 24, 24),
-    "RAHSIA BESAR": (110, 0, 0),
+    "CONFIDENTIAL": (176, 96, 0),
 }
 
 LABELS = {

@@ -107,7 +107,7 @@ _CONTENT = {
 }
 
 
-def sample_report(lang: str = "en", classification: str = "SULIT") -> Report:
+def sample_report(lang: str = "en", classification: str = "CONFIDENTIAL") -> Report:
     """Return a complete, self-consistent sample Report in the given language."""
     content = _CONTENT[lang]
     data = {

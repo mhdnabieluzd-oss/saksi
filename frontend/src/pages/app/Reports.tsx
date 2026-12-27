@@ -17,7 +17,7 @@ import type { Classification, Lang } from "@/lib/types";
 export default function Reports() {
   const { caseId = "" } = useParams();
   const [lang, setLang] = useState<Lang>("en");
-  const [classification, setClassification] = useState<Classification>("SULIT");
+  const [classification, setClassification] = useState<Classification>("CONFIDENTIAL");
   const detail = useCase(caseId);
   const report = useReport(caseId, lang);
   const generate = useGenerateReport(caseId);

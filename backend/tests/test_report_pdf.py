@@ -30,7 +30,7 @@ def written_text(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return drawn
 
 
-@pytest.mark.parametrize(("lang", "classification"), [("en", "SULIT"), ("ms", "RAHSIA")])
+@pytest.mark.parametrize(("lang", "classification"), [("en", "CONFIDENTIAL"), ("ms", "CONFIDENTIAL")])
 def test_renders_pdf_with_marking_on_every_page(lang: str, classification: str, written_text: list[str]) -> None:
     pdf = report_pdf.render_pdf(sample_report(lang, classification))
 
@@ -43,10 +43,10 @@ def test_renders_pdf_with_marking_on_every_page(lang: str, classification: str, 
 
 def test_core_font_fallback_still_renders(monkeypatch: pytest.MonkeyPatch, written_text: list[str]) -> None:
     monkeypatch.setattr(report_pdf, "FONT_DIR", Path("__no_such_font_dir__"))
-    pdf = report_pdf.render_pdf(sample_report("ms", "TERHAD"))
+    pdf = report_pdf.render_pdf(sample_report("ms", "CONFIDENTIAL"))
 
     assert pdf.startswith(b"%PDF")
-    assert written_text.count("TERHAD") == 2 * _page_count(pdf)
+    assert written_text.count("CONFIDENTIAL") == 2 * _page_count(pdf)
 
 
 def test_sample_pdfs_written(tmp_path: Path) -> None:

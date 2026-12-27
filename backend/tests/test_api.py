@@ -106,9 +106,9 @@ def test_health(client: TestClient) -> None:
 
 def test_settings_round_trip(client: TestClient) -> None:
     default = client.get("/api/settings").json()
-    assert default["default_classification"] == "SULIT"
+    assert default["default_classification"] == "CONFIDENTIAL"
 
-    body = {**default, "analyst_name": "Nabiel", "default_classification": "RAHSIA"}
+    body = {**default, "analyst_name": "Nabiel", "default_classification": "CONFIDENTIAL"}
     assert client.put("/api/settings", json=body).status_code == 200
     assert client.get("/api/settings").json() == body
 
@@ -294,10 +294,10 @@ def test_report_generate_fetch_pdf_and_verify(client: TestClient, fakes: SimpleN
     assert client.get(f"/api/cases/{case_id}/report").status_code == 404
     assert client.get(f"/api/cases/{case_id}/report.pdf").status_code == 404
 
-    generated = client.post(f"/api/cases/{case_id}/report", json={"lang": "ms", "classification": "RAHSIA"})
+    generated = client.post(f"/api/cases/{case_id}/report", json={"lang": "ms", "classification": "CONFIDENTIAL"})
     assert generated.status_code == 200
     report = generated.json()
-    assert report["lang"] == "ms" and report["classification"] == "RAHSIA"
+    assert report["lang"] == "ms" and report["classification"] == "CONFIDENTIAL"
 
     fetched = client.get(f"/api/cases/{case_id}/report", params={"lang": "ms"})
     assert fetched.status_code == 200
@@ -318,7 +318,7 @@ def test_report_generate_fetch_pdf_and_verify(client: TestClient, fakes: SimpleN
 
 def test_tamper_restore_verify_report_recovers_immediately(client: TestClient, fakes: SimpleNamespace) -> None:
     case_id = _scenario(client)["id"]
-    report = client.post(f"/api/cases/{case_id}/report", json={"lang": "en", "classification": "SULIT"}).json()
+    report = client.post(f"/api/cases/{case_id}/report", json={"lang": "en", "classification": "CONFIDENTIAL"}).json()
     h = report["report_hash"]
 
     ok_before = client.get("/api/verify/report", params={"case_id": case_id, "hash": h})

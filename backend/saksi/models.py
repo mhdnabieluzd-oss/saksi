@@ -6,13 +6,21 @@ All timestamps are ISO 8601 strings in UTC with a trailing "Z".
 """
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 Severity = Literal["info", "low", "medium", "high", "critical"]
 SourceKind = Literal["web", "sysmon", "siem", "generic"]
-Classification = Literal["TERHAD", "SULIT", "RAHSIA", "RAHSIA BESAR"]
+
+
+def _normalize_classification(value: Any) -> Any:
+    if isinstance(value, str) and value.upper() in {"SULIT", "TERHAD", "RAHSIA", "RAHSIA BESAR"}:
+        return "CONFIDENTIAL"
+    return value
+
+
+Classification = Annotated[Literal["CONFIDENTIAL"], BeforeValidator(_normalize_classification)]
 CaseStatus = Literal["new", "running", "completed", "failed"]
 AgentName = Literal["triage", "investigator", "verifier", "reporter"]
 AgentState = Literal["idle", "queued", "running", "completed", "failed", "requires_review"]
@@ -523,7 +531,7 @@ class Report(BaseModel):
 
 class ReportRequest(BaseModel):
     lang: Lang = "en"
-    classification: Classification = "SULIT"
+    classification: Classification = "CONFIDENTIAL"
 
 
 class ReportHashCheck(BaseModel):
@@ -544,7 +552,7 @@ class CaseSummary(BaseModel):
     created_at: str
     status: CaseStatus = "new"
     severity: Optional[Severity] = None
-    classification: Classification = "SULIT"
+    classification: Classification = "CONFIDENTIAL"
     scenario: bool = False                    # true = simulated training scenario
     recorded_run: bool = False                # true = seeded from deterministic recorded fixture
     recorded_at: Optional[str] = None
@@ -610,4 +618,4 @@ class Settings(BaseModel):
     analyst_name: str = "Analyst"
     model: str = "deepseek/deepseek-v4.1-flash-1017"
     reporter_model: str = "deepseek/deepseek-v4.1-flash-1017"
-    default_classification: Classification = "SULIT"
+    default_classification: Classification = "CONFIDENTIAL"

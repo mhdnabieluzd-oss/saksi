@@ -1,12 +1,9 @@
 import type { Classification, Lang } from "@/lib/types";
 
-export const CLASSIFICATIONS: readonly Classification[] = ["TERHAD", "SULIT", "RAHSIA", "RAHSIA BESAR"];
+export const CLASSIFICATIONS: readonly Classification[] = ["CONFIDENTIAL"];
 
 export const CLASSIFICATION_BAND: Record<Classification, string> = {
-  TERHAD: "bg-amber text-bg",
-  SULIT: "bg-amber text-bg",
-  RAHSIA: "bg-red text-bg",
-  "RAHSIA BESAR": "bg-red text-bg",
+  CONFIDENTIAL: "bg-amber text-bg",
 };
 
 const EN = {
