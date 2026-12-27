@@ -101,12 +101,14 @@ def generate_report(case_id: str, lang: Lang, classification: str) -> Report:
         content, usage = llm.complete_json(SYSTEM.replace("{language}", LANGUAGE[lang]), user, "submit_report",
                                            REPORT_SCHEMA, model=settings.reporter_model, max_tokens=12000)
         body = _parse_body(content, by_id, risk_default)
+        if not body["timeline"]:
+            body["timeline"] = _story_timeline(story, verified, by_id)
         model_name = usage.model
         step(case_id, "reporter", f"{lang.upper()} report drafted by model", action="llm_report",
              tool="submit_report", usage=usage, input_obj=[SYSTEM, user], output_obj=content)
     except llm.LlmError:
         event(case_id, "reporter", "warning", "LLM unavailable, used template report")
-        body = _template(lang, case, case_id, len(events), verified, unverified, story, scope)
+        body = _template(lang, case, case_id, len(events), verified, unverified, story, scope, by_id)
         model_name = TEMPLATE_MODEL
 
     report = _build(case_id, lang, classification, body, model_name, verified, by_id)
@@ -166,6 +168,33 @@ def clean_interpretations(values: list[str]) -> list[str]:
     return cleaned
 
 
+def _story_timeline(story: Story | None, verified: list[Finding], by_id: dict[str, Event]) -> list[ReportTimelineItem]:
+    """Build chronological timeline rows from story steps, falling back to verified findings when no story exists."""
+    if story and story.steps:
+        ordered = sorted(story.steps, key=lambda s: (s.order, s.ts))
+        return [
+            ReportTimelineItem(
+                ts=s.ts,
+                description=f"{s.title} ({s.technique_id})" if s.technique_id and s.technique_id not in s.title else s.title,
+                evidence_ids=_clean_ids(s.event_ids[:5], by_id),
+            )
+            for s in ordered[:30]
+            if s.ts and s.title
+        ]
+    rows: list[ReportTimelineItem] = []
+    for f in sorted(verified, key=lambda item: (item.first_seen or "", item.id))[:30]:
+        ts = f.first_seen or next((by_id[eid].ts for eid in f.evidence_ids if eid in by_id), "")
+        if ts:
+            rows.append(
+                ReportTimelineItem(
+                    ts=ts,
+                    description=f"{f.title} ({f.technique_id})" if f.technique_id else f.title,
+                    evidence_ids=_clean_ids(f.evidence_ids[:5], by_id),
+                )
+            )
+    return rows
+
+
 def _parse_body(content: dict[str, Any], by_id: dict[str, Event], default_risk: str) -> dict[str, Any]:
     required = ("title", "bluf", "executive_summary", "incident_overview", "risk_and_impact")
     if any(not str(content.get(key) or "").strip() for key in required):
@@ -173,9 +202,13 @@ def _parse_body(content: dict[str, Any], by_id: dict[str, Event], default_risk: 
     timeline: list[ReportTimelineItem] = []
     raw_timeline = content.get("timeline")
     for item in (raw_timeline if isinstance(raw_timeline, list) else [])[:30]:
-        if isinstance(item, dict) and str(item.get("ts") or "").strip() and str(item.get("description") or "").strip():
+        if not isinstance(item, dict):
+            continue
+        ts = str(item.get("ts") or item.get("timestamp") or item.get("time") or "").strip()
+        desc = str(item.get("description") or item.get("event") or item.get("title") or item.get("summary") or "").strip()
+        if ts and desc:
             timeline.append(ReportTimelineItem(
-                ts=str(item["ts"]).strip(), description=str(item["description"]).strip(),
+                ts=ts, description=desc,
                 evidence_ids=_clean_ids(_strings(item.get("evidence_ids"), 20), by_id)))
     risk = content.get("risk_level") if content.get("risk_level") in SEVERITIES else default_risk
     return {
@@ -221,18 +254,24 @@ TEMPLATE_TEXT = {
 
 
 def _template(lang: Lang, case: CaseSummary, case_id: str, events: int, verified: list[Finding],
-              unverified: list[Finding], story: Story | None, scope: str) -> dict[str, Any]:
+              unverified: list[Finding], story: Story | None, scope: str,
+              by_id: dict[str, Event] | None = None) -> dict[str, Any]:
     text = TEMPLATE_TEXT[lang]
     risk = story.severity if story else "medium"
     story_text = story.summary if story else ""
     tactics = len({f.tactic for f in verified})
+    timeline = (
+        _story_timeline(story, verified, by_id)
+        if by_id is not None
+        else [ReportTimelineItem(ts=s.ts, description=s.title, evidence_ids=s.event_ids[:5])
+              for s in (story.steps if story else [])]
+    )
     return {
         "title": text["title"].format(name=case.title),
         "bluf": text["bluf"].format(count=len(verified), tactics=tactics, risk=risk),
         "executive_summary": text["executive"].format(story=story_text),
         "incident_overview": text["overview"].format(case_id=case_id, events=events, scope=scope),
-        "timeline": [ReportTimelineItem(ts=s.ts, description=s.title, evidence_ids=s.event_ids[:5])
-                     for s in (story.steps if story else [])],
+        "timeline": timeline,
         "affected_systems": sorted({f.entities[0] for f in verified if f.entities})[:20],
         "interpretations": [text["lead"].format(id=f.id, technique=f.technique_id, title=f.title) for f in unverified],
         "risk_level": risk,

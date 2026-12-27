@@ -12,8 +12,8 @@ export function proposalStatusBadge(proposal: ResponseProposal): {
     case "approved":
       return {
         label: proposal.approved_by
-          ? `Approved by ${proposal.approved_by} — not executed`
-          : "Approved — not executed",
+          ? `Approved by ${proposal.approved_by} (not executed)`
+          : "Approved (not executed)",
         tone: "cyan",
       };
     case "rejected":
@@ -25,10 +25,10 @@ export function proposalStatusBadge(proposal: ResponseProposal): {
     case "executing":
       return { label: "Executing", tone: "cyan" };
     case "simulated":
-      return { label: "SIMULATED — NO SYSTEM ACTION TAKEN", tone: "amber" };
+      return { label: "SIMULATED: NO SYSTEM ACTION TAKEN", tone: "amber" };
     case "succeeded":
       if (proposal.execution_mode === "simulation") {
-        return { label: "SIMULATED — NO SYSTEM ACTION TAKEN", tone: "amber" };
+        return { label: "SIMULATED: NO SYSTEM ACTION TAKEN", tone: "amber" };
       }
       return {
         label: `Lab record written (${proposal.environment ?? "LAB-LOCAL"})`,

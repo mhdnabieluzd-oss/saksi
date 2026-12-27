@@ -60,11 +60,12 @@ def test_language_heuristic() -> None:
     assert not chat.detect_malay("What data left the network?")
 
 
-def test_llm_error_propagates_and_saves_nothing(case, monkeypatch) -> None:
+def test_llm_error_falls_back_to_current_case_rules(case, monkeypatch) -> None:
     def fake(*args, **kwargs):
         raise llm.LlmError("down")
 
     monkeypatch.setattr(llm, "complete_json", fake)
-    with pytest.raises(llm.LlmError):
-        chat.answer(case.id, "Anything?")
-    assert chat.history(case.id) == []
+    message = chat.answer(case.id, "Anything?")
+    assert "no verified findings" in message.content.lower()
+    assert message.ledger_seq is not None
+    assert [m.role for m in chat.history(case.id)] == ["user", "assistant"]

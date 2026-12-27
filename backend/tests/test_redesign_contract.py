@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from saksi import benchmark, graphs, planner, responses, store, tool_registry
-from saksi.tests.test_upgrade import _make_completed_case, client
+from tests.test_upgrade import _make_completed_case, client
 
 
 def test_s1_reject_returns_200_and_checks_hash() -> None:

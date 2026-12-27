@@ -28,9 +28,17 @@ export default function Reports() {
   const notGenerated = report.error instanceof ApiError && report.error.status === 404;
   const canGenerate = ready && !generate.isPending;
   const verifyMatch =
-    verify.data && current && verify.variables === current.report_hash ? verify.data.match : null;
+    !verify.isPending && verify.data && current && verify.variables === current.report_hash
+      ? verify.data.match
+      : null;
+
+  function handleLangChange(nextLang: Lang) {
+    setLang(nextLang);
+    verify.reset();
+  }
 
   function generateNow() {
+    verify.reset();
     generate.mutate({ lang, classification });
   }
 
@@ -65,7 +73,7 @@ export default function Reports() {
       <ReportControls
         caseId={caseId}
         lang={lang}
-        onLangChange={setLang}
+        onLangChange={handleLangChange}
         classification={classification}
         onClassificationChange={setClassification}
         canGenerate={canGenerate}

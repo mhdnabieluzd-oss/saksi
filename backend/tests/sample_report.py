@@ -1,6 +1,6 @@
 """Sample Report for PDF tests, and a script that writes sample PDFs for visual review.
 
-Usage (from development/):  .venv\\Scripts\\python.exe -m saksi.tests.sample_report <output-dir>
+Usage (from backend/): python -m tests.sample_report <output-dir>
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ def sample_report(lang: str = "en", classification: str = "SULIT") -> Report:
         "lang": lang,
         "classification": classification,
         "generated_at": "2026-11-08T09:00:00Z",
-        "model": "anthropic/claude-haiku-5.5",
+        "model": "deepseek/deepseek-v4.1-flash-1017",
         "title": content["title"],
         "bluf": content["bluf"],
         "executive_summary": content["executive_summary"],
@@ -145,9 +145,8 @@ def main(out_dir: Path) -> list[Path]:
     written = []
     for lang in ("en", "ms"):
         report = sample_report(lang)
-        verify_url = f"http://127.0.0.1:8000/api/verify/report?case_id={report.case_id}&hash={report.report_hash}"
         target = out_dir / f"sample_report_{lang}.pdf"
-        target.write_bytes(report_pdf.render_pdf(report, verify_url))
+        target.write_bytes(report_pdf.render_pdf(report))
         written.append(target)
     return written
 

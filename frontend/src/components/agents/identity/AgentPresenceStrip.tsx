@@ -116,7 +116,7 @@ export function AgentPresenceStrip({
                 type="button"
                 onClick={() => onSelectAgent(isSelected ? null : name)}
                 aria-pressed={isSelected}
-                title={`${meta.canonicalName}: ${st.label}${st.detail ? ` — ${st.detail}` : ""}`}
+                title={`${meta.canonicalName}: ${st.label}${st.detail ? ` (${st.detail})` : ""}`}
                 className={cn(
                   "flex items-center gap-2 rounded-md border px-2 py-1 transition-colors",
                   isSelected
@@ -129,7 +129,7 @@ export function AgentPresenceStrip({
             ) : caseId ? (
               <Link
                 to={`/app/cases/${encodeURIComponent(caseId)}/agents?agent=${name}`}
-                title={`${meta.canonicalName}: ${st.label}${st.detail ? ` — ${st.detail}` : ""}`}
+                title={`${meta.canonicalName}: ${st.label}${st.detail ? ` (${st.detail})` : ""}`}
                 className="flex items-center gap-2 rounded-md border border-border bg-surface-elevated/60 px-2 py-1 transition-colors hover:border-slate-600"
               >
                 {content}

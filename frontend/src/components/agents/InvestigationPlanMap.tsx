@@ -495,7 +495,7 @@ export function InvestigationPlanMap({
 
       {selectedTask && (
         <Card
-          title={`Selected Task Inspector — ${selectedTask.task_id}: ${selectedTask.title}`}
+          title={`Selected Task Inspector: ${selectedTask.task_id} (${selectedTask.title})`}
           description="Select any task node in the Investigation Plan DAG above to inspect its objective, tool policy check, and evidence receipts."
         >
           <div className="grid gap-4 lg:grid-cols-3">

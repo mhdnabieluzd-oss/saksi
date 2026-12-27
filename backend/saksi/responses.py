@@ -570,7 +570,7 @@ def execute_proposal(
         if mode == "simulation":
             prop.status = "simulated"
             prop.execution_result = (
-                f"[SIMULATED — NO SYSTEM ACTION TAKEN] Connector '{prop.connector}' validated payload "
+                f"[SIMULATED: NO SYSTEM ACTION TAKEN] Connector '{prop.connector}' validated payload "
                 f"{prop.payload_hash[:12]} and simulated '{prop.action_type}' on target '{prop.target}'."
             )
         else:

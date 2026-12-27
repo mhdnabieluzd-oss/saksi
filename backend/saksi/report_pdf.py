@@ -1,12 +1,10 @@
-"""Render a SAKSI Report to a classified, paginated A4 PDF with a verification QR code."""
+"""Render a SAKSI Report to a classified, paginated A4 PDF."""
 
 from __future__ import annotations
 
-import io
 from datetime import datetime, timezone
 from pathlib import Path
 
-import segno
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 from fpdf.fonts import FontFace
@@ -23,7 +21,6 @@ TTF_FILES = {
 MARGIN_MM = 18
 TOP_MM = 24
 BOTTOM_MM = 30
-QR_MM = 35
 KEEP_WITH_NEXT_MM = 35
 INK = (28, 28, 30)
 MUTED = (104, 104, 112)
@@ -48,7 +45,6 @@ LABELS = {
         "signature": "Signature", "sig_valid": "Valid", "sig_invalid": "Invalid", "sig_none": "Not sealed",
         "yes": "Yes", "no": "No",
         "report_hash": "Report hash (SHA-256)",
-        "qr": "Scan to verify this report's integrity",
         "sections": {
             "executive_summary": "Executive Summary",
             "incident_overview": "Incident Overview",
@@ -74,7 +70,6 @@ LABELS = {
         "signature": "Tandatangan", "sig_valid": "Sah", "sig_invalid": "Tidak sah", "sig_none": "Belum dimeterai",
         "yes": "Ya", "no": "Tidak",
         "report_hash": "Hash laporan (SHA-256)",
-        "qr": "Imbas untuk mengesahkan integriti laporan ini",
         "sections": {
             "executive_summary": "Ringkasan Eksekutif",
             "incident_overview": "Gambaran Insiden",
@@ -100,10 +95,9 @@ def _fmt_ts(ts: str) -> str:
 
 
 class _ReportPDF(FPDF):
-    def __init__(self, report: Report, verify_url: str) -> None:
+    def __init__(self, report: Report) -> None:
         super().__init__(orientation="P", unit="mm", format="A4")
         self.report = report
-        self.verify_url = verify_url
         self.labels = LABELS[report.lang]
         self.rule = RULE_COLOURS.get(report.classification, MUTED)
         self._register_fonts()
@@ -113,7 +107,6 @@ class _ReportPDF(FPDF):
         self.set_title(f"{report.title} ({report.case_id})")
         self.set_author("SAKSI")
 
-    # ------------------------------------------------------------ fonts and text
     def _register_fonts(self) -> None:
         files = {key: FONT_DIR / name for key, name in TTF_FILES.items()}
         if all(path.exists() for path in files.values()):
@@ -173,7 +166,6 @@ class _ReportPDF(FPDF):
             marker = f"{index}." if numbered else self.bullet
             self._line(f"{marker}  {item}", width=self._text_width(), height=5.2)
 
-    # ------------------------------------------------------------ page furniture
     def header(self) -> None:
         marking_colour = self.rule
         self.set_font(self.family, "B", 8)
@@ -209,7 +201,6 @@ class _ReportPDF(FPDF):
         self.cell(self._text_width(), 4, self._t(self.report.classification), align="C")
         self.set_xy(x, y)
 
-    # ------------------------------------------------------------ blocks
     def _brief(self) -> None:
         report = self.report
         self._ensure_space(60)
@@ -265,37 +256,18 @@ class _ReportPDF(FPDF):
             signature = labels["sig_none"]
         else:
             signature = labels["sig_valid"] if custody.signature_valid else labels["sig_invalid"]
-        self._ensure_space(QR_MM + 30)
-        start = self.get_y()
-        text_width = self._text_width(QR_MM + 10)
+        self._ensure_space(45)
+        text_width = self._text_width()
         self._line(f"{labels['entries']}: {custody.entries}", width=text_width)
         self._line(f"{labels['chain']}: {labels['yes'] if custody.chain_ok else labels['no']}", width=text_width)
-        self._line(f"{labels['signature']}: {custody.signature_algorithm} \u2014 {signature}", width=text_width)
+        self._line(f"{labels['signature']}: {custody.signature_algorithm} ({signature})", width=text_width)
         self._muted(labels["head"])
         self._mono(custody.head_hash, width=text_width)
         self.ln(1.5)
         self._muted(labels["report_hash"])
         self._mono(report.report_hash, width=text_width)
-        text_bottom = self.get_y()
+        self.ln(2)
 
-        qr_x = self.w - self.r_margin - QR_MM
-        self.set_xy(qr_x, start)
-        self.image(self._qr_png(self.verify_url), x=qr_x, y=start, w=QR_MM)
-        self.set_xy(qr_x - 4, start + QR_MM + 1.5)
-        self.set_font(self.family, "", 7)
-        self.set_text_color(*MUTED)
-        self.multi_cell(QR_MM + 4, 3.4, self._t(labels["qr"]), align="C",
-                        new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        self.set_y(max(text_bottom, self.get_y()) + 2)
-
-    @staticmethod
-    def _qr_png(url: str) -> io.BytesIO:
-        buffer = io.BytesIO()
-        segno.make(url, error="m").save(buffer, kind="png", scale=6, border=2)
-        buffer.seek(0)
-        return buffer
-
-    # ------------------------------------------------------------ assembly
     def build(self) -> None:
         report, labels, sections = self.report, self.labels, self.labels["sections"]
         self.add_page()
@@ -329,8 +301,8 @@ class _ReportPDF(FPDF):
         self._custody()
 
 
-def render_pdf(report: Report, verify_url: str) -> bytes:
-    """Return the report as an A4 PDF: classification marking top and bottom, Commander's Brief, sections, custody and QR."""
-    pdf = _ReportPDF(report, verify_url)
+def render_pdf(report: Report) -> bytes:
+    """Return the report as an A4 PDF: classification marking top and bottom, Commander's Brief, sections, and custody summary."""
+    pdf = _ReportPDF(report)
     pdf.build()
     return bytes(pdf.output())

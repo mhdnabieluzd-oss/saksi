@@ -118,7 +118,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
       },
       {
         onSuccess: () => {
-          toast.info(`Simulation completed for ${proposal.id} (${proposal.target}) — no system action taken`);
+          toast.info(`Simulation completed for ${proposal.id} (${proposal.target}): no system action taken`);
           setSimulatingProposal(null);
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Simulation failed"),
@@ -285,7 +285,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
                         disabled={expired || basisBroken}
                         title={
                           expired
-                            ? "Proposal has expired — re-run the investigation to regenerate"
+                            ? "Proposal has expired; re-run the investigation to regenerate"
                             : basisBroken
                               ? "Cannot approve: cited finding is no longer verified"
                               : undefined
@@ -442,7 +442,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
                   <span className="text-text-secondary">
                     Decision by <strong className="text-text">{proposal.approved_by}</strong>{" "}
                     {proposal.approved_at && <Timestamp iso={proposal.approved_at} />}
-                    {proposal.decision_note ? ` — "${proposal.decision_note}"` : " — (no note recorded)"}
+                    {proposal.decision_note ? `: "${proposal.decision_note}"` : " (no note recorded)"}
                   </span>
                   {proposal.ledger_seq && (
                     <Badge tone="cyan" mono>
@@ -477,7 +477,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
       >
         <DialogContent>
           <DialogTitle className="text-base font-semibold text-text">
-            Approve Response Proposal — {approvingProposal?.id}
+            Approve Response Proposal: {approvingProposal?.id}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-text-secondary">
             Approving records a <span className="font-mono">RESPONSE_APPROVED</span> entry in the chain-of-custody
@@ -590,7 +590,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
       >
         <DialogContent>
           <DialogTitle className="text-base font-semibold text-text">
-            Reject Response Proposal — {rejectingProposal?.id}
+            Reject Response Proposal: {rejectingProposal?.id}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-text-secondary">
             Rejecting records <span className="font-mono">RESPONSE_REJECTED</span> in the custody ledger and prevents
@@ -638,7 +638,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
       >
         <DialogContent>
           <DialogTitle className="text-base font-semibold text-text">
-            Run Containment Simulation — {simulatingProposal?.id}
+            Run Containment Simulation: {simulatingProposal?.id}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-text-secondary">
             This performs a dry-run simulation for <span className="font-mono text-cyan">{simulatingProposal?.target}</span>{" "}
@@ -672,7 +672,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
       >
         <DialogContent>
           <DialogTitle className="text-base font-semibold text-text">
-            Execute in Lab Adapter (LAB-LOCAL) — {labExecutingProposal?.id}
+            Execute in Lab Adapter (LAB-LOCAL): {labExecutingProposal?.id}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-text-secondary">
             This writes a containment record to the isolated <span className="font-mono">LAB-LOCAL</span> adapter and
@@ -733,7 +733,7 @@ export function ResponseQueuePanel({ caseId }: { caseId: string }) {
       >
         <DialogContent>
           <DialogTitle className="text-base font-semibold text-text">
-            Review Rollback — {rollingBackProposal?.id}
+            Review Rollback: {rollingBackProposal?.id}
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs text-text-secondary">
             Rolling back marks the containment record as rolled back in <span className="font-mono">LAB-LOCAL</span> and

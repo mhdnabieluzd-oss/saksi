@@ -14,7 +14,7 @@ import { useMotionPreference } from "@/lib/motion";
 import { useLlmHealth, useOverview, useSaveSettings, useSettings } from "@/lib/queries";
 import type { Classification, Settings as SettingsData } from "@/lib/types";
 
-const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint: string; children: ReactNode }) {
   return (

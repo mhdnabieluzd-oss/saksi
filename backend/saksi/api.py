@@ -16,7 +16,6 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Optional
-from urllib.parse import urlencode
 
 from fastapi import (
     FastAPI,
@@ -104,7 +103,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---------------------------------------------------------------- helpers
 def _module(name: str) -> Any:
     """Import an agent-layer module by its name under `saksi`, answering 503 when it is not available."""
     try:
@@ -251,7 +249,6 @@ def _stored_report(case_id: str, lang: Lang) -> Report:
     return report
 
 
-# ---------------------------------------------------------------- authentication
 PUBLIC_API_PATHS = {"/api/health", "/api/auth/login", "/api/verify/report"}
 _LOGIN_LOCK = threading.Lock()
 _LOGIN_FAILURES: dict[str, list[float]] = {}
@@ -331,6 +328,9 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "same-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith("/api"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
     if request.url.scheme == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
@@ -375,7 +375,6 @@ def auth_logout() -> AuthStatus:
     return AuthStatus(authenticated=False)
 
 
-# ---------------------------------------------------------------- health, overview, settings
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"ok": True, "version": app.version}
@@ -428,7 +427,6 @@ def put_settings(body: Settings) -> Settings:
     return body
 
 
-# ---------------------------------------------------------------- cases
 @app.get("/api/cases", response_model=list[CaseSummary])
 def list_cases() -> list[CaseSummary]:
     return store.list_cases()
@@ -559,7 +557,6 @@ def get_story(case_id: str) -> Story:
     return story
 
 
-# ---------------------------------------------------------------- run and agents
 @app.post("/api/cases/{case_id}/run", response_model=RunStatus)
 def start_run(case_id: str) -> RunStatus:
     _summary(case_id)
@@ -666,7 +663,6 @@ def validate_case_tool_request(case_id: str, body: ToolTestRequest) -> dict[str,
     }
 
 
-# ---------------------------------------------------------------- human-approved response
 @app.get("/api/cases/{case_id}/response-proposals", response_model=list[ResponseProposal])
 def list_response_proposals(case_id: str) -> list[ResponseProposal]:
     _summary(case_id)
@@ -760,7 +756,6 @@ def rollback_response_proposal(
         raise HTTPException(400, str(exc)) from None
 
 
-# ---------------------------------------------------------------- benchmarks
 class BenchmarkRunRequest(BaseModel):
     case_id: str = "CASE-2026-0001"
     workflow: str = "autonomous_planner"
@@ -799,7 +794,6 @@ def verifier_self_test(case_id: str) -> Finding:
         return _module("agents.verifier").self_test(case_id)
 
 
-# ---------------------------------------------------------------- shield and custody
 @app.get("/api/cases/{case_id}/shield", response_model=list[ShieldAlert])
 def get_shield(case_id: str) -> list[ShieldAlert]:
     _summary(case_id)
@@ -833,7 +827,6 @@ def restore_ledger(case_id: str) -> LedgerVerification:
     return custody.restore(case_id)
 
 
-# ---------------------------------------------------------------- chat and reports
 @app.get("/api/cases/{case_id}/chat", response_model=list[ChatMessage])
 def chat_history(case_id: str) -> list[ChatMessage]:
     _summary(case_id)
@@ -863,13 +856,10 @@ def get_report(case_id: str, lang: Lang = "en") -> Report:
 
 
 @app.get("/api/cases/{case_id}/report.pdf")
-def get_report_pdf(case_id: str, request: Request, lang: Lang = "en") -> Response:
+def get_report_pdf(case_id: str, lang: Lang = "en") -> Response:
     _summary(case_id)
     report = _stored_report(case_id, lang)
-    verify_url = str(request.base_url) + "api/verify/report?" + urlencode(
-        {"case_id": case_id, "hash": report.report_hash}
-    )
-    pdf = report_pdf.render_pdf(report, verify_url)
+    pdf = report_pdf.render_pdf(report)
     return Response(
         content=pdf,
         media_type="application/pdf",
@@ -923,7 +913,6 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 
-# ---------------------------------------------------------------- WebSocket
 async def _forward(queue: asyncio.Queue, websocket: WebSocket) -> None:
     while True:
         await websocket.send_json(await queue.get())
@@ -972,7 +961,6 @@ async def case_socket(websocket: WebSocket, case_id: str) -> None:
         bus.unsubscribe(case_id, queue)
 
 
-# ---------------------------------------------------------------- built single-page app
 if DIST_DIR.is_dir():
     if (DIST_DIR / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=DIST_DIR / "assets"), name="assets")

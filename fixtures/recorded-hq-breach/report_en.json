@@ -8,7 +8,128 @@
   "bluf": "Verified log evidence confirms a full intrusion chain on 3 Nov 2026 from external IP 203.0.113.66: SQL injection and web shell upload (img_upd.aspx) on WEB-PORTAL-01, encoded PowerShell C2 to 198.51.100.77, LSASS memory dump via comsvcs MiniDump, lateral movement as LOGISTIK\\k.hafiz to FS-LOGISTIK-01 via PsExec, 7z archive staging (q4.7z), and a 412 MB (432,013,312 bytes) upload to 198.51.100.77 allowed by PA-FW-01 at 03:44 UTC. Immediate priority: block 198.51.100.77 and 203.0.113.66 at PA-FW-01, isolate both servers, and disable LOGISTIK\\k.hafiz.",
   "executive_summary": "Between 01:10 and 03:44 UTC on 3 Nov 2026, external attacker 203.0.113.66 scanned WEB-PORTAL-01, exploited /login.aspx via SQL injection, and uploaded the web shell img_upd.aspx. Running under IIS worker process w3wp.exe (LOGISTIK\\svc_web), the attacker ran discovery commands, launched encoded PowerShell connecting to 198.51.100.77:443, and dumped LSASS memory to C:\\Users\\Public\\lsass.dmp. The attacker then authenticated as LOGISTIK\\k.hafiz to FS-LOGISTIK-01 over SMB (ADMIN$) and executed commands via PSEXESVC, staging Q4 shipment schedules into password-protected archive C:\\Users\\Public\\q4.7z and uploading it via curl.exe to https://198.51.100.77/u.",
   "incident_overview": "Scope: Multi-stage intrusion from reconnaissance to exfiltration across WEB-PORTAL-01 (10.10.1.10) and FS-LOGISTIK-01 (10.10.3.20). All findings below passed deterministic and evidence-grounding checks, and 1 prompt-injection log record was quarantined by the AI-Attack Shield.",
-  "timeline": [],
+  "timeline": [
+    {
+      "ts": "2026-11-03T01:10:04.000Z",
+      "description": "Web scanning of WEB-PORTAL-01 from 203.0.113.66 (T1595.002)",
+      "evidence_ids": [
+        "EV-00414",
+        "EV-00415",
+        "EV-00416",
+        "EV-00417",
+        "EV-00418"
+      ]
+    },
+    {
+      "ts": "2026-11-03T01:19:21.000Z",
+      "description": "SQL injection against /login.aspx from 203.0.113.66 (T1190)",
+      "evidence_ids": [
+        "EV-00505",
+        "EV-00506",
+        "EV-00510"
+      ]
+    },
+    {
+      "ts": "2026-11-03T01:31:55.000Z",
+      "description": "Web shell img_upd.aspx uploaded and used with cmd= parameters (T1505.003)",
+      "evidence_ids": [
+        "EV-00569",
+        "EV-00578",
+        "EV-00599",
+        "EV-00631",
+        "EV-00669"
+      ]
+    },
+    {
+      "ts": "2026-11-03T01:33:41.872Z",
+      "description": "w3wp.exe spawned cmd.exe under LOGISTIK\\svc_web (T1059.003)",
+      "evidence_ids": [
+        "EV-00581",
+        "EV-00600",
+        "EV-00632",
+        "EV-00670",
+        "EV-00788"
+      ]
+    },
+    {
+      "ts": "2026-11-03T01:38:50.000Z",
+      "description": "Domain account and share discovery through the web shell (T1087.002)",
+      "evidence_ids": [
+        "EV-00631",
+        "EV-00632",
+        "EV-00669",
+        "EV-00670"
+      ]
+    },
+    {
+      "ts": "2026-11-03T01:52:03.000Z",
+      "description": "Encoded PowerShell launched by w3wp.exe on WEB-PORTAL-01 (T1059.001)",
+      "evidence_ids": [
+        "EV-00720",
+        "EV-00721"
+      ]
+    },
+    {
+      "ts": "2026-11-03T01:52:03.118Z",
+      "description": "Encoded PowerShell on WEB-PORTAL-01 connected to 198.51.100.77:443 (T1071.001)",
+      "evidence_ids": [
+        "EV-00724",
+        "EV-00721"
+      ]
+    },
+    {
+      "ts": "2026-11-03T02:04:15.000Z",
+      "description": "LSASS memory access via comsvcs MiniDump on WEB-PORTAL-01 (T1003.001)",
+      "evidence_ids": [
+        "EV-00786",
+        "EV-00788",
+        "EV-00789",
+        "EV-00790",
+        "EV-00791"
+      ]
+    },
+    {
+      "ts": "2026-11-03T02:21:33.000Z",
+      "description": "Explicit-credential logon from WEB-PORTAL-01 to FS-LOGISTIK-01 as LOGISTIK\\k.hafiz (T1078)",
+      "evidence_ids": [
+        "EV-00895",
+        "EV-00896"
+      ]
+    },
+    {
+      "ts": "2026-11-03T02:21:38.000Z",
+      "description": "Administrative share ADMIN$ accessed on FS-LOGISTIK-01 from 10.10.1.10 (T1021.002)",
+      "evidence_ids": [
+        "EV-00897"
+      ]
+    },
+    {
+      "ts": "2026-11-03T02:21:40.000Z",
+      "description": "PsExec service installed and started on FS-LOGISTIK-01 (T1569.002)",
+      "evidence_ids": [
+        "EV-00898",
+        "EV-00899",
+        "EV-00902"
+      ]
+    },
+    {
+      "ts": "2026-11-03T02:40:05.530Z",
+      "description": "Archive staging with 7z.exe on FS-LOGISTIK-01 (T1560.001)",
+      "evidence_ids": [
+        "EV-01010",
+        "EV-01015"
+      ]
+    },
+    {
+      "ts": "2026-11-03T03:18:20.301Z",
+      "description": "Outbound upload of q4.7z to 198.51.100.77 (~432 MB) (T1041)",
+      "evidence_ids": [
+        "EV-01245",
+        "EV-01246",
+        "EV-01413"
+      ]
+    }
+  ],
   "affected_systems": [
     "WEB-PORTAL-01 (10.10.1.10)",
     "FS-LOGISTIK-01 (10.10.3.20)",
@@ -224,5 +345,7 @@
     "signature_algorithm": "ML-DSA-65 (FIPS 204)",
     "signature_valid": true
   },
-  "report_hash": "a13996eebea9a7a0703e4fb752f31811055d1d75b1b2f164195f3b1967f47704"
+  "report_hash": "b228eb414a716f40129c2057b53e0225c4d21efbfbe7f2a651615af3283dc3d9",
+  "template_fallback": false,
+  "signature_status": null
 }

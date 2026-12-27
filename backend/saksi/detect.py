@@ -90,7 +90,6 @@ def _group(events: Iterable[Event], key: Callable[[Event], Optional[str]]) -> di
     return groups
 
 
-# ---------------------------------------------------------------- rules
 # Each rule returns a list of hit groups: (title, severity_override or None, matched events).
 
 def _rule_web_scan(events: list[Event], _ctx) -> list[tuple]:

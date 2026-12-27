@@ -221,7 +221,10 @@ export function useTamper(caseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.tamperLedger(caseId),
-    onSuccess: () => invalidateCase(queryClient, caseId),
+    onSuccess: (verification) => {
+      queryClient.setQueryData(queryKeys.ledgerVerify(caseId), verification);
+      return invalidateCase(queryClient, caseId);
+    },
   });
 }
 
@@ -229,7 +232,10 @@ export function useRestore(caseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.restoreLedger(caseId),
-    onSuccess: () => invalidateCase(queryClient, caseId),
+    onSuccess: (verification) => {
+      queryClient.setQueryData(queryKeys.ledgerVerify(caseId), verification);
+      return invalidateCase(queryClient, caseId);
+    },
   });
 }
 

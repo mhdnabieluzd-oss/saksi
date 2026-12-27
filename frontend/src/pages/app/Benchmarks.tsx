@@ -291,7 +291,7 @@ export default function Benchmarks() {
 
               {/* Dataset Provenance & Manifest */}
               <Card
-                title={`Benchmark Scenario Manifest — ${activeRun.manifest.name}`}
+                title={`Benchmark Scenario Manifest: ${activeRun.manifest.name}`}
                 description="Documented dataset provenance, telemetry layers and known evaluation boundaries."
               >
                 <div className="grid gap-4 text-xs md:grid-cols-3">
@@ -378,7 +378,7 @@ export default function Benchmarks() {
                                 {row.predicted_finding_id} ({row.predicted_status})
                               </Badge>
                             ) : (
-                              <span className="text-text-muted">—</span>
+                              <span className="text-text-muted">-</span>
                             )}
                           </td>
                           <td className="py-2.5 pr-4 font-mono text-text-secondary">

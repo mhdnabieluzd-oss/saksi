@@ -77,7 +77,7 @@ flowchart TB
 | `saksi/planning/` | Autonomous investigation DAG planner (`v1` initial plan, `v2+` evidence-driven revisions) and deny-by-default Tool Policy Gate (`tool_registry.py`) with secret scrubbing. | `planning/planner.py`, `planning/tool_registry.py` |
 | `saksi/evidence/` | Hash-chained Chain of Custody ledger + ML-DSA-65 (`dilithium-py`) digital signature seal, deterministic forensic entity graph builder (`graphs.py`), and MITRE ATT&CK lookup (`attack_db.py`). | `evidence/custody.py`, `evidence/graphs.py`, `evidence/attack_db.py` |
 | `saksi/response/` | MITRE D3FEND defensive proposal generator, per-case locked approval/rejection/execution/rollback state machine, and `assert_integrity()` verification. | `response/proposals.py`, `response/approval.py`, `response/adapters.py` |
-| `saksi/reporting/` | Bilingual (EN/BM) Commander's Brief builder and `fpdf2` + `segno` QR code PDF renderer with template fallback disclosure. | `reporting/brief.py`, `reporting/pdf.py` |
+| `saksi/reporting/` | Bilingual (EN/BM) Commander's Brief builder and `fpdf2` PDF renderer with template fallback disclosure. | `reporting/brief.py`, `reporting/pdf.py` |
 | `saksi/bench/` | Scenario benchmark harness computing real TP/FP/FN, precision, recall, F1, and grounding rate against `answer_key.json` with zero hard-coded metrics. | `bench/harness.py` |
 | `saksi/llm/` | OpenRouter LLM client, background health probe with cached latency thresholds, and deterministic workflow fallback when no API key is configured. | `llm/client.py` |
 | `saksi/api/` | Modular FastAPI route handlers (`cases`, `run`, `plan`, `tools`, `responses`, `evidence`, `ledger`, `chat`, `report`, `benchmarks`, `health`). | `api/router.py` |

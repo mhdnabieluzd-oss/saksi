@@ -10,7 +10,6 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-# ---------------------------------------------------------------- enums
 Severity = Literal["info", "low", "medium", "high", "critical"]
 SourceKind = Literal["web", "sysmon", "siem", "generic"]
 Classification = Literal["TERHAD", "SULIT", "RAHSIA", "RAHSIA BESAR"]
@@ -24,7 +23,6 @@ Risk = Literal["critical", "high", "medium", "low", "none"]
 Lang = Literal["en", "ms"]
 
 
-# ---------------------------------------------------------------- evidence
 class SourceFile(BaseModel):
     name: str
     kind: SourceKind
@@ -71,7 +69,6 @@ class IntegrityCheck(BaseModel):
     match: bool
 
 
-# ---------------------------------------------------------------- detection
 class Signal(BaseModel):
     """Deterministic detection-rule hit produced by the triage agent."""
     id: str                                   # "SIG-001"
@@ -126,7 +123,6 @@ class Finding(BaseModel):
     last_seen: Optional[str] = None
 
 
-# ---------------------------------------------------------------- graph and story
 class GraphNode(BaseModel):
     id: str                                   # "<kind>:<value>", e.g. "ip:203.0.113.66"
     kind: NodeKind
@@ -184,7 +180,6 @@ class Story(BaseModel):
     steps: list[StoryStep]
 
 
-# ---------------------------------------------------------------- agents
 class AgentStatus(BaseModel):
     name: AgentName
     state: AgentState = "idle"
@@ -220,7 +215,6 @@ class RunStatus(BaseModel):
     error: Optional[str] = None
 
 
-# ---------------------------------------------------------------- autonomous planner & tool registry
 TaskStatus = Literal[
     "planned", "ready", "running", "waiting_approval",
     "completed", "blocked", "failed", "skipped", "cancelled",
@@ -293,7 +287,6 @@ class InvestigationPlan(BaseModel):
     stop_reason: Optional[str] = None
 
 
-# ---------------------------------------------------------------- human-approved response
 ResponseActionType = Literal["isolate_host", "disable_account", "block_ip", "quarantine_file"]
 ResponseProposalStatus = Literal[
     "draft", "pending_approval", "approved", "rejected",
@@ -360,7 +353,6 @@ class ResponseExecuteRequest(BaseModel):
     environment: Optional[str] = None         # live_lab only: must equal the server lab environment id
 
 
-# ---------------------------------------------------------------- benchmarking
 class TechniqueEvalRow(BaseModel):
     technique_id: str
     technique_name: str
@@ -417,7 +409,6 @@ class BenchmarkRunResult(BaseModel):
     notes: str = ""
 
 
-# ---------------------------------------------------------------- custody
 LedgerKind = Literal[
     "CASE_CREATED", "EVIDENCE_INGESTED", "EVENTS_NORMALISED", "AGENT_STEP",
     "FINDING_VERIFIED", "FINDING_REJECTED", "SHIELD_ALERT", "VERIFIER_SELF_TEST",
@@ -460,7 +451,6 @@ class LedgerVerification(BaseModel):
     tampered_simulation: bool = False         # true while a tamper simulation is active
 
 
-# ---------------------------------------------------------------- chat
 class Citation(BaseModel):
     event_id: str
     excerpt: str
@@ -484,7 +474,6 @@ class ChatRequest(BaseModel):
     question: str
 
 
-# ---------------------------------------------------------------- report
 class ReportTimelineItem(BaseModel):
     ts: str
     description: str
@@ -549,7 +538,6 @@ class ReportHashCheck(BaseModel):
     detail: Optional[str] = None
 
 
-# ---------------------------------------------------------------- cases and overview
 class CaseSummary(BaseModel):
     id: str                                   # "CASE-2026-0001"
     title: str
@@ -620,6 +608,6 @@ class Overview(BaseModel):
 
 class Settings(BaseModel):
     analyst_name: str = "Analyst"
-    model: str = "anthropic/claude-haiku-5.5"
-    reporter_model: str = "anthropic/claude-haiku-5.5"
+    model: str = "deepseek/deepseek-v4.1-flash-1017"
+    reporter_model: str = "deepseek/deepseek-v4.1-flash-1017"
     default_classification: Classification = "SULIT"

@@ -12,16 +12,18 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from saksi import api
+from saksi import api, auth
 from saksi.models import AgentEvent, Finding, LlmHealth, RunStatus
-from saksi.tests.sample_report import sample_report
+from tests.sample_report import sample_report
 
 CSV_BODY = b"timestamp,user,host,message\n2026-11-03T10:00:00Z,alice,WS-01,logon ok\n"
 
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(api.app)
+    test_client = TestClient(api.app)
+    test_client.headers.update({"Authorization": f"Bearer {auth.issue_token()}"})
+    return test_client
 
 
 @pytest.fixture
@@ -65,8 +67,8 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
     def health() -> LlmHealth:
         if state.llm_ok:
-            return LlmHealth(ok=True, model="anthropic/claude-haiku-5.5", latency_ms=12)
-        return LlmHealth(ok=False, model="anthropic/claude-haiku-5.5", detail="offline")
+            return LlmHealth(ok=True, model="deepseek/deepseek-v4.1-flash-1017", latency_ms=12)
+        return LlmHealth(ok=False, model="deepseek/deepseek-v4.1-flash-1017", detail="offline")
 
     def self_test(case_id: str) -> Finding:
         return Finding(id="F-TEST-001", title="Bogus claim", summary="x", tactic="Execution",
@@ -308,9 +310,35 @@ def test_report_generate_fetch_pdf_and_verify(client: TestClient, fakes: SimpleN
     assert pdf.content.startswith(b"%PDF")
 
     match = client.get("/api/verify/report", params={"case_id": case_id, "hash": report["report_hash"]})
-    assert match.json() == {"case_id": case_id, "report_hash": report["report_hash"], "match": True, "lang": "ms"}
+    assert "no-store" in match.headers.get("cache-control", "")
+    assert match.json()["match"] is True and match.json()["lang"] == "ms"
     miss = client.get("/api/verify/report", params={"case_id": case_id, "hash": "0" * 64}).json()
     assert miss["match"] is False and miss["lang"] is None
+
+
+def test_tamper_restore_verify_report_recovers_immediately(client: TestClient, fakes: SimpleNamespace) -> None:
+    case_id = _scenario(client)["id"]
+    report = client.post(f"/api/cases/{case_id}/report", json={"lang": "en", "classification": "SULIT"}).json()
+    h = report["report_hash"]
+
+    ok_before = client.get("/api/verify/report", params={"case_id": case_id, "hash": h})
+    assert ok_before.json()["match"] is True
+
+    tampered = client.post(f"/api/cases/{case_id}/ledger/tamper")
+    assert tampered.status_code == 200 and tampered.json()["ok"] is False
+
+    during_tamper = client.get("/api/verify/report", params={"case_id": case_id, "hash": h})
+    assert during_tamper.json()["match"] is False
+    assert during_tamper.json()["report_match"] is True
+    assert during_tamper.json()["custody_ok"] is False
+
+    restored = client.post(f"/api/cases/{case_id}/ledger/restore")
+    assert restored.status_code == 200 and restored.json()["ok"] is True
+
+    after_restore = client.get("/api/verify/report", params={"case_id": case_id, "hash": h})
+    assert "no-store" in after_restore.headers.get("cache-control", "")
+    assert after_restore.json()["match"] is True
+    assert after_restore.json()["custody_ok"] is True
 
 
 def test_report_generation_failure_is_503(client: TestClient, fakes: SimpleNamespace,
@@ -341,6 +369,32 @@ def test_missing_graph_and_story_are_404_with_help(client: TestClient) -> None:
         assert "Run the investigation first" in response.json()["detail"]
 
 
+def test_api_requires_bearer_session_and_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+    test_password = "unit-test-password-only"
+    test_hash = hashlib.sha256(test_password.encode("utf-8")).hexdigest()
+    monkeypatch.setattr(auth, "PASSWORD_HASH", test_hash)
+    anon = TestClient(api.app)
+    assert anon.get("/api/cases").status_code == 401
+    assert anon.post("/api/auth/login", json={"username": "ünîcode", "password": "wrong"}).status_code == 401
+    assert auth.verify_token("ünîcode.sig") is None
+    assert anon.post("/api/auth/login", json={"username": auth.USERNAME, "password": "wrong"}).status_code == 401
+    ok = anon.post("/api/auth/login", json={"username": auth.USERNAME, "password": test_password})
+    assert ok.status_code == 200
+    token = ok.json()["token"]
+    assert token
+    assert anon.get("/api/cases", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    evil = anon.options(
+        "/api/health",
+        headers={
+            "Origin": "https://evil.example",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Private-Network": "true",
+        },
+    )
+    assert "access-control-allow-private-network" not in {k.lower() for k in evil.headers}
+
+
 def test_unknown_api_path_is_json_404_not_spa(client: TestClient) -> None:
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
@@ -349,7 +403,8 @@ def test_unknown_api_path_is_json_404_not_spa(client: TestClient) -> None:
 
 def test_websocket_sends_run_status_then_history(client: TestClient, fakes: SimpleNamespace) -> None:
     case_id = _scenario(client)["id"]
-    with client.websocket_connect(f"/ws/cases/{case_id}") as socket:
+    token = auth.issue_token()
+    with client.websocket_connect(f"/ws/cases/{case_id}?token={token}") as socket:
         first = socket.receive_json()
         assert first["type"] == "run_status"
         assert first["data"]["case_id"] == case_id
@@ -360,8 +415,9 @@ def test_websocket_sends_run_status_then_history(client: TestClient, fakes: Simp
 
 
 def test_websocket_unknown_case_closes_4404(client: TestClient) -> None:
+    token = auth.issue_token()
     with pytest.raises(WebSocketDisconnect) as closed:
-        with client.websocket_connect("/ws/cases/CASE-2026-9999") as socket:
+        with client.websocket_connect(f"/ws/cases/CASE-2026-9999?token={token}") as socket:
             socket.receive_json()
     assert closed.value.code == 4404
 

@@ -9,9 +9,7 @@ from pathlib import Path
 import pytest
 
 from saksi import report_pdf
-from saksi.tests.sample_report import main, sample_report
-
-VERIFY_URL = "http://testserver/api/verify/report?case_id=CASE-2026-0001&hash=abc"
+from tests.sample_report import main, sample_report
 
 
 def _page_count(pdf: bytes) -> int:
@@ -34,7 +32,7 @@ def written_text(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 @pytest.mark.parametrize(("lang", "classification"), [("en", "SULIT"), ("ms", "RAHSIA")])
 def test_renders_pdf_with_marking_on_every_page(lang: str, classification: str, written_text: list[str]) -> None:
-    pdf = report_pdf.render_pdf(sample_report(lang, classification), VERIFY_URL)
+    pdf = report_pdf.render_pdf(sample_report(lang, classification))
 
     assert pdf.startswith(b"%PDF")
     pages = _page_count(pdf)
@@ -45,7 +43,7 @@ def test_renders_pdf_with_marking_on_every_page(lang: str, classification: str, 
 
 def test_core_font_fallback_still_renders(monkeypatch: pytest.MonkeyPatch, written_text: list[str]) -> None:
     monkeypatch.setattr(report_pdf, "FONT_DIR", Path("__no_such_font_dir__"))
-    pdf = report_pdf.render_pdf(sample_report("ms", "TERHAD"), VERIFY_URL)
+    pdf = report_pdf.render_pdf(sample_report("ms", "TERHAD"))
 
     assert pdf.startswith(b"%PDF")
     assert written_text.count("TERHAD") == 2 * _page_count(pdf)

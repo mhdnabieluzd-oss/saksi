@@ -25,3 +25,33 @@ def test_strips_unverified_and_malay_labels() -> None:
 
 def test_keeps_plain_inferences_and_drops_empty_values() -> None:
     assert clean_interpretations(["  ", "Intent appears to be data theft."]) == ["Intent appears to be data theft."]
+
+
+def test_story_timeline_backfills_when_llm_returns_empty_timeline() -> None:
+    from saksi.agents.reporter import _story_timeline
+    from saksi.models import Event, Finding, Story, StoryStep
+
+    ev = Event(
+        id="EV-00001", ts="2026-11-03T01:10:00Z", source="web", source_file="web.log",
+        event_type="http_request", severity="high", message="SQLi attempt", raw="raw", sha256="a" * 64,
+    )
+    finding = Finding(
+        id="F-001", title="SQL injection on portal", summary="SQLi observed",
+        tactic="Initial Access", technique_id="T1190", technique_name="Exploit Public-Facing Application",
+        evidence_ids=["EV-00001"], first_seen="2026-11-03T01:10:00Z", status="verified",
+    )
+    story = Story(
+        case_id="CASE-TEST", severity="high", summary="Intrusion",
+        steps=[StoryStep(order=1, ts="2026-11-03T01:10:00Z", title="SQL injection on portal",
+                         tactic="Initial Access", technique_id="T1190", description="SQLi",
+                         finding_id="F-001", event_ids=["EV-00001"], node_ids=[], edge_ids=[])],
+    )
+    rows = _story_timeline(story, [finding], {"EV-00001": ev})
+    assert len(rows) == 1
+    assert rows[0].ts == "2026-11-03T01:10:00Z"
+    assert "T1190" in rows[0].description
+    assert rows[0].evidence_ids == ["EV-00001"]
+
+    rows_no_story = _story_timeline(None, [finding], {"EV-00001": ev})
+    assert len(rows_no_story) == 1
+    assert rows_no_story[0].evidence_ids == ["EV-00001"]

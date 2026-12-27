@@ -8,7 +8,7 @@
   "scenario": true,
   "recorded_run": true,
   "recorded_at": "2026-11-08T01:16:33Z",
-  "recorded_model": "anthropic/claude-haiku-5.5",
+  "recorded_model": "deepseek/deepseek-v4.1-flash-1017",
   "last_activity": {
     "ts": "2026-11-08T01:16:33Z",
     "summary": "EN & BM reports ready (13 verified findings); ledger sealed with ML-DSA-65"

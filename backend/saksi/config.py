@@ -16,7 +16,7 @@ PLATFORM_DIR = BACKEND_DIR.parent
 BASE_DIR = BACKEND_DIR
 SCENARIO_DIR = PLATFORM_DIR / "scenarios" if (PLATFORM_DIR / "scenarios").exists() else BACKEND_DIR / "scenarios"
 FIXTURES_DIR = PLATFORM_DIR / "fixtures"
-DEFAULT_MODEL = "anthropic/claude-haiku-5.5"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017"
 
 load_dotenv(PLATFORM_DIR / ".env")
 load_dotenv(BACKEND_DIR / ".env")
@@ -34,7 +34,7 @@ def api_key() -> str | None:
 
 
 def default_model() -> str:
-    """Return the LLM model id from SAKSI_MODEL, defaulting to anthropic/claude-haiku-5.5."""
+    """Return the LLM model id from SAKSI_MODEL, defaulting to deepseek/deepseek-v4.1-flash-1017."""
     return os.environ.get("SAKSI_MODEL") or DEFAULT_MODEL
 
 

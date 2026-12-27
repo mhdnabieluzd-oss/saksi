@@ -427,7 +427,7 @@ function GraphCanvas({
                       <StatusBadge meta={riskMeta(node.risk)} />
                     </td>
                     <td className="px-3 py-2 font-mono tabular-nums">{node.event_ids.length} ev</td>
-                    <td className="px-3 py-2 font-mono text-cyan">{node.finding_ids.join(", ") || "—"}</td>
+                    <td className="px-3 py-2 font-mono text-cyan">{node.finding_ids.join(", ") || "-"}</td>
                   </tr>
                 );
               })}

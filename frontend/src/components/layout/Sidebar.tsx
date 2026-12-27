@@ -100,7 +100,7 @@ function NavItem({
       </div>
     );
     return (
-      <Tooltip content={collapsed ? `${def.label} — ${NO_CASE_HINT}` : NO_CASE_HINT} side="right">
+      <Tooltip content={collapsed ? `${def.label}: ${NO_CASE_HINT}` : NO_CASE_HINT} side="right">
         {disabledItem}
       </Tooltip>
     );

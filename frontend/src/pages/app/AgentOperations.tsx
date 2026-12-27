@@ -216,7 +216,7 @@ export default function AgentOperations() {
           <>
             <RunSummary run={run} now={now} connected={stream.connected} />
 
-            {/* 4-Agent Identity Desk (Triage, Investigator, Verifier, Reporter — no fake percentage bars) */}
+            {/* Four-agent status summary */}
             <AgentDesk
               caseId={id}
               caseTitle={caseQuery.data?.summary.title}

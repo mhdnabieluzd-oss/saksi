@@ -95,7 +95,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+    res = await fetch(`${API_BASE}${path}`, { cache: "no-store", ...init, headers });
   } catch {
     throw new ApiError(0, "Backend unreachable");
   }
@@ -262,7 +262,7 @@ export async function downloadReportPdf(caseId: string, lang: Lang = "en"): Prom
   const headers = new Headers({ Accept: "application/pdf" });
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(reportPdfUrl(caseId, lang), { headers });
+  const response = await fetch(reportPdfUrl(caseId, lang), { cache: "no-store", headers });
   if (!response.ok) throw new ApiError(response.status, await readDetail(response));
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

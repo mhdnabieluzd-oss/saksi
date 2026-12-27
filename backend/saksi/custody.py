@@ -82,6 +82,10 @@ def _backup_path(case_id: str) -> Path:
     return store.case_dir(case_id) / "ledger.jsonl.bak"
 
 
+def _seal_backup_path(case_id: str) -> Path:
+    return store.case_dir(case_id) / "seal.json.bak"
+
+
 def _keys_dir() -> Path:
     return data_dir() / "keys"
 
@@ -291,12 +295,15 @@ def seal(case_id: str) -> SignatureStatus:
 
 
 def tamper(case_id: str) -> LedgerVerification:
-    """Simulate tampering: back up the ledger, change one character of the middle entry's summary, keep its hash."""
+    """Simulate tampering: back up the ledger and seal, flip one character in a middle entry's summary, keep its hash."""
     with store.case_lock(case_id):
         path = _ledger_path(case_id)
         if not _marker_path(case_id).exists():
             if not _backup_path(case_id).exists():
                 write_atomic(_backup_path(case_id), path.read_bytes())
+            seal_file = _seal_path(case_id)
+            if seal_file.exists() and not _seal_backup_path(case_id).exists():
+                write_atomic(_seal_backup_path(case_id), seal_file.read_bytes())
             lines = _read_lines(case_id)
             if len(lines) < 2:
                 raise ValueError("Ledger has fewer than two entries; nothing to tamper with.")
@@ -311,11 +318,15 @@ def tamper(case_id: str) -> LedgerVerification:
 
 
 def restore(case_id: str) -> LedgerVerification:
-    """Put the backed-up ledger back, remove the backup and the tamper marker, then verify."""
+    """Put the backed-up ledger and seal back, remove backups and tamper marker, then verify."""
     with store.case_lock(case_id):
         backup = _backup_path(case_id)
         if backup.exists():
             write_atomic(_ledger_path(case_id), backup.read_bytes())
             backup.unlink()
+        seal_backup = _seal_backup_path(case_id)
+        if seal_backup.exists():
+            write_atomic(_seal_path(case_id), seal_backup.read_bytes())
+            seal_backup.unlink()
         _marker_path(case_id).unlink(missing_ok=True)
     return verify(case_id)

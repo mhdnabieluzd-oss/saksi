@@ -5,12 +5,13 @@ from __future__ import annotations
 import os
 from fastapi.testclient import TestClient
 
-from saksi import benchmark, custody, pipeline, planner, responses, tool_registry
+from saksi import auth, benchmark, custody, pipeline, planner, responses, tool_registry
 from saksi.api import app
 from saksi.ingest.ingest import create_case_from_files
 from saksi.ingest.scenario import ensure_scenario
 
 client = TestClient(app)
+client.headers.update({"Authorization": f"Bearer {auth.issue_token()}"})
 
 
 def _make_completed_case() -> str:
@@ -118,7 +119,7 @@ def test_response_proposal_approval_hash_gate_and_rollback() -> None:
     assert res_exec.status_code == 200
     exec_body = res_exec.json()
     assert exec_body["status"] == "simulated"
-    assert "SIMULATED — NO SYSTEM ACTION TAKEN" in exec_body["execution_result"]
+    assert "SIMULATED: NO SYSTEM ACTION TAKEN" in exec_body["execution_result"]
 
     # Rollback
     res_rb = client.post(

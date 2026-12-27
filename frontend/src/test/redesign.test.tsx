@@ -217,13 +217,13 @@ describe("Response proposal honesty & status badges", () => {
       status: "approved",
       approved_by: "Analyst",
     });
-    expect(approved.label).toBe("Approved by Analyst — not executed");
+    expect(approved.label).toBe("Approved by Analyst (not executed)");
 
     const simulated = proposalStatusBadge({
       ...baseProposal,
       status: "simulated",
     });
-    expect(simulated.label).toBe("SIMULATED — NO SYSTEM ACTION TAKEN");
+    expect(simulated.label).toBe("SIMULATED: NO SYSTEM ACTION TAKEN");
     expect(simulated.tone).toBe("amber");
   });
 

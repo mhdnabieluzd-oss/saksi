@@ -39,7 +39,7 @@ def seed_recorded_case(case_id: str = "CASE-2026-0001") -> Path:
         case_data["id"] = case_id
         case_data["recorded_run"] = True
         case_data.setdefault("recorded_at", "2026-11-08T01:16:33Z")
-        case_data.setdefault("recorded_model", "anthropic/claude-haiku-5.5")
+        case_data.setdefault("recorded_model", "deepseek/deepseek-v4.1-flash-1017")
         case_data.setdefault(
             "last_activity",
             {
