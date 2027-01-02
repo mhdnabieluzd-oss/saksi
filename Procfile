@@ -1,0 +1,1 @@
+web: sh -c 'if [ ! -d "${SAKSI_DATA_DIR:-backend/data}/cases/CASE-2026-0001" ]; then python scripts/seed_demo.py; fi && exec uvicorn saksi.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips="*"'
