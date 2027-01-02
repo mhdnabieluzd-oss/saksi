@@ -5,8 +5,6 @@
     "node": "26.x"
   },
   "scripts": {
-    "heroku-prebuild": "npm --prefix frontend ci --include=dev",
-    "build": "npm --prefix frontend run build",
-    "heroku-postbuild": "rm -rf frontend/node_modules"
+    "heroku-postbuild": "npm --prefix frontend ci --include=dev && npm --prefix frontend run build && rm -rf frontend/node_modules"
   }
 }
