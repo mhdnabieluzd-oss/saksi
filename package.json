@@ -1,0 +1,12 @@
+{
+  "name": "saksi-platform",
+  "private": true,
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "heroku-prebuild": "npm --prefix frontend ci --include=dev",
+    "build": "npm --prefix frontend run build",
+    "heroku-postbuild": "rm -rf frontend/node_modules"
+  }
+}

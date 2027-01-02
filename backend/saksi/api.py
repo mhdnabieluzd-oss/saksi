@@ -966,9 +966,15 @@ if DIST_DIR.is_dir():
     if (DIST_DIR / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=DIST_DIR / "assets"), name="assets")
 
+    _DIST_ROOT = DIST_DIR.resolve()
+
     @app.get("/", include_in_schema=False)
     @app.get("/{full_path:path}", include_in_schema=False)
     def single_page_app(full_path: str = "") -> FileResponse:
         if full_path == "api" or full_path.startswith(("api/", "ws/")) or full_path == "ws":
             raise HTTPException(404, "Not found.")
-        return FileResponse(DIST_DIR / "index.html")
+        if full_path:
+            candidate = (_DIST_ROOT / full_path).resolve()
+            if candidate.is_relative_to(_DIST_ROOT) and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(_DIST_ROOT / "index.html")
